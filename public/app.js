@@ -234,7 +234,16 @@ function selectSong(song) {
 const CHORD_FINGERINGS = {
     Dm: [null, null, 0, 2, 3, 1],
     Gm: [3, 5, 5, 3, 3, 3],
-    A: [null, 0, 2, 2, 2, 0]
+    A: [null, 0, 2, 2, 2, 0],
+    Am: [null, 0, 2, 2, 1, 0],
+    Bm: [null, 2, 4, 4, 3, 2],
+    C: [null, 3, 2, 0, 1, 0],
+    'C#m': [null, 4, 6, 6, 5, 4],
+    E: [0, 2, 2, 1, 0, 0],
+    Em: [0, 2, 2, 0, 0, 0],
+    F: [1, 3, 3, 2, 1, 1],
+    F#m: [2, 4, 4, 2, 2, 2],
+    G: [3, 2, 0, 0, 0, 3]
 };
 
 function getCalibrationStorageKey() {
