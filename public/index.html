@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#1c1c1e">
     <title>GuitarRU</title>
-    <link rel="stylesheet" href="style.css?v=live-audio-coach-11">
+    <link rel="stylesheet" href="style.css?v=live-lesson-studio-12">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -224,68 +224,65 @@
             <p id="lessonModeHint" class="lesson-note">В режиме фрагментов отмечай аккорд после того, как сыграешь его. Переключись на ноты для проверки микрофоном.</p>
         </section>
 
-        <section id="guideScreen" class="screen guide-screen" aria-labelledby="guideHeading" hidden>
-            <header class="guide-header">
+        <section id="guideScreen" class="screen guide-screen guide-studio" aria-labelledby="guideHeading" hidden>
+            <header class="guide-header studio-header">
                 <button id="guideBack" class="back-button" type="button" aria-label="Назад к песне">‹</button>
-                <div><h1 id="guideHeading">Live-урок</h1><p id="guideSongTitle" class="guide-song-title"></p></div>
+                <div><span class="studio-kicker">GUITARRU · УЧИМСЯ ВМЕСТЕ</span><h1 id="guideHeading">Урок по записи</h1><p id="guideSongTitle" class="guide-song-title"></p></div>
+                <span class="studio-headphone" aria-hidden="true">♫</span>
             </header>
 
-            <label class="audio-picker" for="audioFile">
-                <span class="audio-picker-icon">♫</span>
-                <span><strong>Выбрать запись песни</strong><small id="audioFileName">Добавь аудио с этого устройства</small></span>
-                <span class="tool-arrow">›</span>
-            </label>
-            <input id="audioFile" class="visually-hidden" type="file" accept="audio/*">
+            <ol class="guide-stepper" aria-label="Этап урока">
+                <li class="active" data-guide-step="prepare"><i>1</i><span>Подготовка</span></li>
+                <li data-guide-step="play"><i>2</i><span>Играем</span></li>
+                <li data-guide-step="review"><i>3</i><span>Разбор</span></li>
+            </ol>
 
-            <audio id="guideAudio" class="guide-audio" controls preload="metadata"></audio>
-            <label class="guide-headphones"><input id="guideHeadphonesToggle" type="checkbox"><span class="guide-headphones-mark">♫</span><span><strong>Я слушаю в наушниках</strong><small>Так микрофон не примет звук записи за твою гитару.</small></span></label>
-            <div class="guide-mic-row">
-                <button id="guideMicToggle" class="guide-mic-toggle" type="button">Включить прослушивание гитары</button>
-                <div class="guide-pitch-reading"><strong id="guideDetectedNote">—</strong><span id="guidePitchStatus">Микрофон выключен</span></div>
-            </div>
+            <section class="guide-setup-card" id="guideSetupCard">
+                <div class="guide-setup-heading"><span class="setup-number">01</span><div><h2>Сначала подготовим урок</h2><p>Три простых шага — и будем играть вместе с записью.</p></div><button id="guideEditSetup" type="button" hidden>Изменить</button></div>
+                <label class="guide-section-picker"><span>1 · Выбери часть песни</span><select id="guideSectionSelect" aria-label="Часть песни для live-урока"></select></label>
+                <label class="audio-picker studio-audio-picker" for="audioFile">
+                    <span class="audio-picker-icon">♫</span>
+                    <span><strong>2 · Добавь аудиозапись</strong><small id="audioFileName">Нажми и выбери файл на телефоне</small></span>
+                    <span class="tool-arrow">›</span>
+                </label>
+                <input id="audioFile" class="visually-hidden" type="file" accept="audio/*">
+                <div class="guide-check-row">
+                    <label class="guide-headphones"><input id="guideHeadphonesToggle" type="checkbox"><span class="guide-headphones-mark">♫</span><span><strong>3 · Надень наушники</strong><small>Иначе микрофон услышит музыку из динамика.</small></span></label>
+                    <button id="guideMicToggle" class="guide-mic-toggle" type="button">Включить микрофон</button>
+                </div>
+                <p class="guide-privacy-note">Запись остаётся на телефоне и никуда не отправляется.</p>
+            </section>
 
-            <section class="guide-timeline" aria-label="Позиция в записи">
+            <section class="guide-player-card" aria-label="Плеер записи">
+                <audio id="guideAudio" class="guide-audio" preload="metadata"></audio>
+                <div class="guide-player-top"><span class="guide-live-pill"><i></i><b id="guidePlaybackState">ГОТОВ</b></span><label class="guide-speed-control">Скорость <select id="guideSpeed" aria-label="Скорость воспроизведения"><option value="0.7">0,7×</option><option value="0.85">0,85×</option><option value="1" selected>1×</option></select></label></div>
                 <div class="guide-timeline-times"><span id="guideElapsed">0:00</span><strong id="guideSectionTitle">Сначала загрузи запись</strong><span id="guideDuration">0:00</span></div>
                 <div class="guide-timeline-rail"><i id="guideTimelineProgress"></i><div id="guideTimelineMarkers"></div></div>
                 <input id="guideScrubber" type="range" min="0" max="100" value="0" aria-label="Перемотка записи">
+                <div class="guide-player-controls"><button id="guidePlayToggle" class="guide-play-toggle" type="button" aria-label="Воспроизвести" disabled>▶</button><button id="guideRestartButton" class="guide-restart-button" type="button" aria-label="С начала" disabled>↺</button><div class="guide-player-coach"><strong id="guidePlayerHint">Загрузи запись — подскажу аккорды в нужный момент</strong><span id="guidePitchStatus">Микрофон выключен</span></div><div class="guide-pitch-reading"><strong id="guideDetectedNote">—</strong><span>НОТА</span></div></div>
             </section>
-
-            <div class="chord-now-card">
-                <div class="chord-copy">
-                    <span class="guide-eyebrow"><i class="guide-live-dot"></i> ИГРАЙ СЕЙЧАС</span>
-                    <strong id="currentChord" class="current-chord">Dm</strong>
-                    <span id="nextChord" class="next-chord">Следом: Gm</span>
-                    <span id="guideLiveInstruction" class="guide-live-instruction">Выбери запись, чтобы начать разбор</span>
-                </div>
-                <div id="chordDiagram" class="chord-diagram" aria-label="Аппликатура аккорда"></div>
-            </div>
-
-            <div id="chordSequence" class="chord-sequence" aria-label="Последовательность аккордов"></div>
-            <p id="guideStatus" class="guide-status" aria-live="polite">Шаг 1 · Выбери запись песни с устройства. Затем один раз отметь смены аккордов.</p>
 
             <details id="guideCalibration" class="guide-calibration">
-                <summary><span>Настроить подсказки по времени</span><small id="guideCalibrationHint">Нужно один раз для каждой записи</small></summary>
-                <div class="guide-calibration-body">
-                    <p class="sync-help">Включи запись. Нажимай «Сменился аккорд» точно в момент, когда в песне начинается следующий аккорд. Метки сохранятся для этого аудиофайла.</p>
-                    <div class="sync-controls">
-                        <button id="calibrateButton" class="calibrate-button" type="button" disabled>Начать разметку</button>
-                        <button id="markChordButton" class="mark-chord-button" type="button" disabled>Сменился аккорд</button>
-                    </div>
-                </div>
+                <summary><span>Настроить моменты смены аккордов</span><small id="guideCalibrationHint">Один раз для выбранной записи</small></summary>
+                <div class="guide-calibration-body"><p class="sync-help">Если загрузил всю песню, перемотай к началу куплета или припева. Нажми «Начать разметку», затем отмечай каждую смену аккорда на слух. Метки привязаны к выбранной части и сохраняются на этом устройстве.</p><div class="sync-controls"><button id="calibrateButton" class="calibrate-button" type="button" disabled>Начать разметку</button><button id="markChordButton" class="mark-chord-button" type="button" disabled>Сменился аккорд</button></div></div>
             </details>
 
-            <details class="guide-song-notes">
-                <summary>Порядок аккордов и источник</summary>
-                <div class="guide-section-card"><p id="guideDescription"></p><a id="guideSource" class="source" target="_blank" rel="noopener noreferrer">Аккорды и порядок</a></div>
-            </details>
-
-            <section id="guideReviewSummary" class="guide-review-summary" hidden aria-live="polite">
-                <span class="guide-eyebrow">ИТОГ ПРОХОЖДЕНИЯ</span>
-                <h2 id="guideReviewScore">Запись закончилась</h2>
-                <p id="guideReviewCaption"></p>
-                <ul id="guideReviewList"></ul>
-                <button id="guideReviewAgainButton" class="guide-review-again" type="button">Пройти ещё раз</button>
+            <section class="guide-live-stage" aria-label="Живая подсказка по аккорду">
+                <div class="guide-stage-top"><span class="guide-stage-caption"><i class="guide-live-dot"></i> СЕЙЧАС ИГРАЕМ</span><span id="guideCueCountdown" class="guide-countdown">ПОДГОТОВЬСЯ</span></div>
+                <div class="guide-stage-main"><div class="guide-chord-copy"><span class="guide-chord-overline">ЗАЖМИ И СЫГРАЙ</span><strong id="currentChord" class="current-chord">Dm</strong><span id="guideLiveInstruction" class="guide-live-instruction">Выбери запись, и я покажу первый аккорд</span></div><div id="chordDiagram" class="chord-diagram" aria-label="Пальцы и струны для текущего аккорда"></div></div>
+                <div class="guide-next-card"><span class="next-arrow">↗</span><div><small>СЛЕДУЮЩИЙ АККОРД</small><strong id="nextChord">Gm</strong></div><span id="guideNextIn">СЛУШАЙ ЗАПИСЬ</span></div>
+                <div class="guide-finger-key"><span><i>1</i> указательный</span><span><i>2</i> средний</span><span><i>3</i> безымянный</span><span><i>4</i> мизинец</span></div>
             </section>
+
+            <section class="guide-progress-card"><div class="guide-progress-heading"><span>ПОРЯДОК АККОРДОВ</span><small id="guideProgressLabel">Начни запись</small></div><div id="chordSequence" class="chord-sequence" aria-label="Последовательность аккордов"></div></section>
+
+            <section class="guide-rhythm-card" aria-label="Подсказка по ритму"><div class="guide-rhythm-heading"><span>ДЕРЖИ РИТМ</span><strong id="guideTempo">— BPM</strong><small id="guideMeter">4/4</small></div><div id="guideBeatTrack" class="guide-beat-track" aria-label="Доли такта"></div><div id="guideStrumPattern" class="guide-strum-pattern" aria-label="Направление ударов"></div></section>
+
+            <aside id="guideCoachToast" class="guide-coach-toast" aria-live="polite"><span class="coach-avatar">G</span><div><strong id="guideCoachTitle">Я буду подсказывать по ходу</strong><p id="guideStatus">Сначала добавь запись. Потом один раз отметим смены аккордов.</p></div></aside>
+
+            <details class="guide-song-notes"><summary>Порядок аккордов и источник</summary><div class="guide-section-card"><p id="guideDescription"></p><a id="guideSource" class="source" target="_blank" rel="noopener noreferrer">Аккорды и порядок</a></div></details>
+
+            <section id="guideReviewSummary" class="guide-review-summary" hidden aria-live="polite"><span class="guide-eyebrow">УРОК ЗАВЕРШЁН</span><h2 id="guideReviewScore">Запись закончилась</h2><p id="guideReviewCaption"></p><ul id="guideReviewList"></ul><button id="guideReviewAgainButton" class="guide-review-again" type="button">Пройти ещё раз</button></section>
         </section>
 
         <section id="toolsScreen" class="screen tools-screen" aria-labelledby="toolsHeading" hidden>
@@ -318,8 +315,8 @@
         </button>
     </nav>
 
-    <script src="songs.js?v=live-audio-coach-11"></script>
-    <script src="app.js?v=live-audio-coach-11"></script>
+    <script src="songs.js?v=live-lesson-studio-12"></script>
+    <script src="app.js?v=live-lesson-studio-12"></script>
 </body>
 </html>
 
