@@ -48,6 +48,7 @@ const lessonProgressBar = document.getElementById('lessonProgressBar');
 const lessonTargetNote = document.getElementById('lessonTargetNote');
 const lessonTargetPosition = document.getElementById('lessonTargetPosition');
 const lessonChordName = document.getElementById('lessonChordName');
+const lessonNextChordPreview = document.getElementById('lessonNextChordPreview');
 const lessonStringProgress = document.getElementById('lessonStringProgress');
 const lessonStatus = document.getElementById('lessonStatus');
 const lessonMicToggle = document.getElementById('lessonMicToggle');
@@ -95,7 +96,7 @@ let lessonCorrectFrames = 0;
 let lessonStepPassed = false;
 let lessonPlaybackNodes = [];
 let lessonPlaybackTimer = null;
-let lessonMode = 'fragment';
+let lessonMode = 'note';
 const guitarSampleKeys = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'];
 const guitarSampleBuffers = new Map();
 const guitarSamplePromises = new Map();
@@ -367,6 +368,26 @@ const CHORD_FINGERINGS = {
     G: [3, 2, 0, 0, 0, 3]
 };
 
+const CHORD_FINGER_NUMBERS = {
+    A7: [null, null, 2, null, 3, null],
+    Bb: [null, 1, 3, 4, 2, 1],
+    Am: [null, null, 2, 3, 1, null],
+    A: [null, null, 1, 2, 3, null],
+    Bm: [null, 1, 3, 4, 2, 1],
+    C: [null, 3, 2, null, 1, null],
+    'C#m': [null, 1, 3, 4, 2, 1],
+    D: [null, null, null, 1, 3, 2],
+    Dm: [null, null, null, 2, 3, 1],
+    Dm7: [null, null, null, 2, 1, 1],
+    E: [null, 2, 3, 1, null, null],
+    Em: [null, 2, 3, null, null, null],
+    F: [1, 3, 4, 2, 1, 1],
+    'F#': [1, 3, 4, 2, 1, 1],
+    'F#m': [1, 3, 4, 1, 1, 1],
+    G: [2, 1, null, null, null, 3],
+    Gm: [1, 3, 4, 1, 1, 1]
+};
+
 function getCalibrationStorageKey() {
     return `guitarru:guide:${guideSongData.id}`;
 }
@@ -432,32 +453,44 @@ function drawChord(name, target = chordDiagram, activeStringIndex = null, string
         return;
     }
     const fretted = fingering.filter(fret => fret > 0);
-    const firstFret = Math.min(...fretted) > 1 ? Math.min(...fretted) : 1;
-    const fretTop = 34;
-    const fretHeight = 24;
-    let markup = '<svg viewBox="0 0 120 140" role="img" aria-label="Схема аккорда ' + name + '">';
+    const firstFret = fretted.length && Math.min(...fretted) > 1 ? Math.min(...fretted) : 1;
+    const fretTop = 44;
+    const fretHeight = 47;
+    const left = 43;
+    const stringGap = 54;
+    const right = left + stringGap * 5;
+    const fingerNumbers = CHORD_FINGER_NUMBERS[name] || [];
+    let markup = '<svg viewBox="0 0 360 330" role="img" aria-label="Аппликатура аккорда ' + name + '">';
+    markup += '<defs><linearGradient id="fretboardWood" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#51362e"/><stop offset=".5" stop-color="#302724"/><stop offset="1" stop-color="#1d2027"/></linearGradient></defs>';
+    markup += `<rect x="${left - 21}" y="${fretTop - 8}" width="${right - left + 42}" height="${fretHeight * 5 + 16}" rx="12" fill="url(#fretboardWood)" stroke="#5d514b" stroke-width="2"/>`;
     for (let stringIndex = 0; stringIndex < 6; stringIndex += 1) {
-        const x = 16 + stringIndex * 17.6;
+        const x = left + stringIndex * stringGap;
         const activeClass = stringIndex === activeStringIndex ? (stringPassed ? ' chord-string-passed' : ' chord-string-active') : '';
-        markup += `<line class="chord-string${activeClass}" data-string-index="${stringIndex}" x1="${x}" y1="${fretTop}" x2="${x}" y2="${fretTop + fretHeight * 4}" stroke="#9298a2" stroke-width="1.3"/>`;
+        const stringWidth = 1.5 + (5 - stringIndex) * 0.42;
+        markup += stringIndex === activeStringIndex ? `<rect class="active-string-lane" x="${x - 13}" y="${fretTop - 8}" width="26" height="${fretHeight * 5 + 16}" rx="12"/>` : '';
+        markup += `<line class="chord-string${activeClass}" data-string-index="${stringIndex}" x1="${x}" y1="${fretTop}" x2="${x}" y2="${fretTop + fretHeight * 5}" stroke="#c2c1bd" stroke-width="${stringWidth}"/>`;
         const fret = fingering[stringIndex];
         markup += fret === null
-            ? `<text x="${x}" y="22" text-anchor="middle" fill="#b7bfce" font-size="13">×</text>`
+            ? `<text x="${x}" y="25" text-anchor="middle" fill="#b7bfce" font-size="21" font-weight="700">×</text>`
             : fret === 0
-                ? `<circle cx="${x}" cy="19" r="4" fill="none" stroke="#b7bfce" stroke-width="1.5"/>`
+                ? `<circle cx="${x}" cy="25" r="8" fill="none" stroke="#d7dce0" stroke-width="2.5"/>`
                 : '';
     }
-    for (let fretLine = 0; fretLine <= 4; fretLine += 1) {
+    for (let fretLine = 0; fretLine <= 5; fretLine += 1) {
         const y = fretTop + fretLine * fretHeight;
-        markup += `<line x1="16" y1="${y}" x2="104" y2="${y}" stroke="${fretLine === 0 && firstFret === 1 ? '#f2f3f5' : '#747a84'}" stroke-width="${fretLine === 0 && firstFret === 1 ? 3 : 1.3}"/>`;
+        markup += `<line x1="${left - 18}" y1="${y}" x2="${right + 18}" y2="${y}" stroke="${fretLine === 0 && firstFret === 1 ? '#f2f3f5' : '#898078'}" stroke-width="${fretLine === 0 && firstFret === 1 ? 5 : 2}"/>`;
     }
-    if (firstFret > 1) markup += `<text x="4" y="${fretTop + 1.5 * fretHeight}" fill="#b7bfce" font-size="10">${firstFret}</text>`;
+    if (firstFret > 1) markup += `<text x="4" y="${fretTop + 1.5 * fretHeight}" fill="#d5d6dc" font-size="15" font-weight="700">${firstFret}</text>`;
     fingering.forEach((fret, stringIndex) => {
         if (fret === null || fret === 0) return;
-        const x = 16 + stringIndex * 17.6;
+        const x = left + stringIndex * stringGap;
         const y = fretTop + (fret - firstFret + 0.5) * fretHeight;
-        markup += `<circle cx="${x}" cy="${y}" r="6" fill="#13c99d"/>`;
+        markup += `<circle cx="${x}" cy="${y}" r="15" fill="#f2f3f5" stroke="#16171a" stroke-width="2"/><text x="${x}" y="${y + 6}" text-anchor="middle" fill="#25262b" font-size="17" font-weight="800">${fingerNumbers[stringIndex] || ''}</text>`;
     });
+    for (let stringIndex = 0; stringIndex < 6; stringIndex += 1) {
+        const x = left + stringIndex * stringGap;
+        markup += `<text x="${x}" y="${fretTop + fretHeight * 5 + 31}" text-anchor="middle" fill="#d5d6dc" font-size="14" font-weight="700">${6 - stringIndex}</text>`;
+    }
     markup += '</svg>';
     target.innerHTML = markup;
 }
@@ -480,6 +513,7 @@ function buildLessonSteps(song) {
             steps.push({
                 chord,
                 chordIndex,
+                mode: 'note',
                 stringIndex,
                 fret,
                 capo,
@@ -520,6 +554,9 @@ function renderLessonStep() {
         lessonTargetNote.textContent = step.chord;
         lessonTargetPosition.textContent = step.capo ? `Сыграй аккорд целиком · каподастр на ${step.capo}-м ладу` : 'Сыграй аккорд целиком, затем перейди дальше';
         lessonChordName.textContent = step.chord;
+        lessonNextChordPreview.textContent = lessonSteps[lessonStepIndex + 1]
+            ? `ДАЛЕЕ · ${lessonSteps[lessonStepIndex + 1].chord}`
+            : 'КОНЕЦ ЧАСТИ';
         drawChord(step.chord, document.getElementById('lessonChordDiagram'));
         lessonCorrectFrames = 0;
         lessonStepPassed = true;
@@ -532,17 +569,21 @@ function renderLessonStep() {
         lessonModeHint.textContent = 'Этот режим ведёт по аккордам. Проверка полного аккорда микрофоном пока не включена; для проверки отдельной ноты выбери «По нотам». Звучит учебный гитарный семпл, не оригинальная фонограмма.';
         return;
     }
-    lessonCardEyebrow.textContent = 'СЫГРАЙ ЭТУ НОТУ';
+    lessonCardEyebrow.textContent = 'ИГРАЙТЕ АККОРД ПО ОДНОЙ СТРУНЕ';
     listenTargetButton.hidden = false;
     lessonMicToggle.hidden = false;
-    lessonModeHint.textContent = 'Микрофон проверяет высоту одной ноты. Для примеров используются записанные семплы гитары; оригинальную запись включи через Яндекс Музыку.';
-    const fretLabel = step.fret === 0 ? 'открытая струна' : `${step.fret}-й лад`;
+    lessonModeHint.textContent = 'Включи микрофон и сыграй подсвеченную струну. После проверки отметка станет зелёной; переходи к следующей струне, когда будешь готов.';
+    const fretLabel = step.fret === 0
+        ? (step.capo ? 'открытая от каподастра' : 'открытая струна')
+        : `${step.fret}-й лад${step.capo ? ' от каподастра' : ''}`;
     lessonProgressText.textContent = `Нота ${lessonStepIndex + 1} из ${total}`;
     lessonProgressPercent.textContent = `${progress}%`;
     lessonProgressBar.style.width = `${progress}%`;
     lessonTargetNote.textContent = midiToNote(step.midi);
     lessonTargetPosition.textContent = `${6 - step.stringIndex}-я струна · ${fretLabel}${step.capo ? ` · каподастр ${step.capo}-й лад` : ''}`;
     lessonChordName.textContent = step.chord;
+    const followingChord = lessonSteps.slice(lessonStepIndex + 1).find(item => item.chordIndex !== step.chordIndex);
+    lessonNextChordPreview.textContent = followingChord ? `ДАЛЕЕ · ${followingChord.chord}` : 'КОНЕЦ ЧАСТИ';
     drawChord(step.chord, document.getElementById('lessonChordDiagram'), step.stringIndex);
     updateLessonStringProgress(step);
     lessonCorrectFrames = 0;
@@ -550,8 +591,8 @@ function renderLessonStep() {
     lessonNextButton.disabled = true;
     lessonNextButton.textContent = 'Сначала сыграй верную ноту';
     lessonStatus.textContent = microphoneStream
-        ? `Не торопись: сыграй ${6 - step.stringIndex}-ю струну на ${step.fret === 0 ? 'открытом звуке' : `${step.fret}-м ладу`}. Прогресс сам не переключится.`
-        : 'Нажми «Включить микрофон», послушай пример и сыграй ноту в своём темпе.';
+        ? `Сейчас подсвечена ${6 - step.stringIndex}-я струна: ${fretLabel}. Сыграй одну струну, приложение проверит её.`
+        : 'Нажми «Включить микрофон», затем сыграй подсвеченную струну. После верной ноты можно продолжить в своём темпе.';
 }
 
 function updateLessonStringProgress(step) {
@@ -745,9 +786,12 @@ function handleLessonPitch(cents, detectedMidi) {
             updateLessonStringProgress(lessonSteps[lessonStepIndex]);
             lessonStatus.classList.add('correct');
             lessonNextButton.disabled = false;
-            lessonNextButton.textContent = lessonStepIndex === lessonSteps.length - 1
+            const nextStep = lessonSteps[lessonStepIndex + 1];
+            lessonNextButton.textContent = !nextStep
                 ? 'Завершить урок'
-                : 'Верно · следующая нота';
+                : nextStep.chordIndex === lessonSteps[lessonStepIndex].chordIndex
+                    ? 'Верно · следующая струна'
+                    : 'Верно · следующий аккорд';
             lessonStatus.textContent = `Верно! Это ${midiToNote(detectedMidi)} · ${Math.round(cents)} центов от цели.`;
         } else {
             lessonStatus.textContent = 'Похоже на нужную ноту… сыграй её ещё раз, чтобы подтвердить.';
