@@ -943,3 +943,193 @@ button { color: inherit; }
 .chord-diagram svg .chord-string-passed { stroke: #50edbb !important; stroke-width: 4 !important; filter: drop-shadow(0 0 7px rgba(19,201,157,.56)); }
 .chord-diagram svg .lesson-finger-active { fill: #b6ffe9; stroke: #30e4b2; filter: drop-shadow(0 0 5px rgba(19,201,157,.8)); animation: finger-glow 1.25s ease-in-out infinite; }
 
+/* NIGHT STAGE redesign · record shop meets rehearsal room */
+:root {
+  color-scheme: dark;
+  --app-bg: #121117;
+  --panel-bg: #211f27;
+  --text: #f3eddf;
+  --muted: #a7a1a1;
+  --accent: #d7fa58;
+  --line: rgba(243,237,223,.15);
+  --acid: #d7fa58;
+  --coral: #ff765f;
+  --violet: #aa99ff;
+  --paper: #f3eddf;
+  font-family: "Trebuchet MS", "Arial", sans-serif;
+}
+body { background: var(--app-bg); color: var(--paper); }
+body::before { position: fixed; inset: 0; z-index: -1; content: ""; opacity: .14; pointer-events: none; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.16'/%3E%3C/svg%3E"); }
+.app-shell { max-width: 620px; padding-bottom: calc(92px + env(safe-area-inset-bottom,0px)); }
+.screen { padding: max(21px,env(safe-area-inset-top,0px)) 22px 30px; }
+.screen[hidden] { display:none!important; }
+button { cursor:pointer; }
+/* Song index */
+.songs-screen { padding-top: max(22px,env(safe-area-inset-top,0px)); }
+.songs-masthead { padding: 5px 1px 22px; border-bottom:1px solid var(--line); }
+.masthead-brand { display:flex; align-items:center; gap:9px; color:#b6b0ad; font-size:10px; font-weight:800; letter-spacing:.2em; }
+.brand-mark { width:27px;height:27px;border:1px solid var(--acid);border-radius:4px 12px 4px 12px;color:var(--acid);font:800 9px/1 Georgia,serif;letter-spacing:-.08em; transform:rotate(-7deg); }
+.songs-heading-line { display:flex;align-items:end;justify-content:space-between;margin-top:27px; }
+.overline,.list-caption,.tuner-song-heading>span,.tuning-checkline,.lesson-flow,.guide-kicker { font-size:9px;font-weight:800;letter-spacing:.18em;color:#9e9898; }
+.songs-heading-line h1,.page-heading h1 { margin:7px 0 0;font:500 clamp(43px,12vw,70px)/.88 Georgia,"Times New Roman",serif;letter-spacing:-.055em; }
+.songs-heading-line h1 em { color:var(--acid);font-weight:500; }
+.song-count { padding:4px 0 3px 15px;border-left:1px solid var(--line);font:500 27px/.9 Georgia,serif;color:var(--acid);text-align:left; }
+.song-count small { display:block;margin-top:7px;color:#a6a0a0;font:800 8px/1 Arial,sans-serif;letter-spacing:.14em; }
+.search-box { min-height:53px;margin-top:19px;padding:0 14px;background:#eee8db;border-radius:4px 17px 4px 17px;box-shadow:none; }
+.search-box svg { stroke:#29252c; }
+.search-box input { color:#29252c;font-size:14px; }
+.difficulty-filters { gap:0;margin:13px 0 2px;border-bottom:1px solid var(--line); }
+.difficulty-filter { min-height:37px;padding:7px 13px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:#aaa4a1;font-size:11px; }
+.difficulty-filter.active { border-color:var(--acid);background:transparent;color:var(--acid); }
+.songs-screen .list-caption { display:flex;justify-content:space-between;margin:19px 2px 6px;font-size:8px;color:#868084; }
+.song-list { gap:0; }
+.song-row { position:relative;min-height:84px;border-bottom:1px solid rgba(243,237,223,.11);transition:background .18s,transform .18s; }
+.song-row:active { transform:translateX(3px);background:#1b1920; }
+.song { gap:13px;padding:10px 0; }
+.song-art { width:61px;height:61px;flex:0 0 61px;border-radius:3px 15px 3px 15px;box-shadow:none; }
+.song-art::before { border-radius:50%; }
+.song-title { color:#f3eddf;font:500 16px/1.1 Georgia,"Times New Roman",serif; }
+.song-artist { color:#aaa3a2;font-size:11px; }
+.song-difficulty { padding:3px 6px;border-radius:2px 7px 2px 7px;background:#34313b;color:#ddd5cb;font-size:8px;letter-spacing:.04em; }
+.song-difficulty-beginner { background:#28321c;color:var(--acid); }
+.song-listen-button,.favorite-button { color:#b2aaa5; }
+.song-listen-button:active,.favorite-button.active { color:var(--acid);background:transparent; }
+.music-player-panel { margin:8px 0 13px;padding:10px;background:#211e26;border:1px solid var(--line);border-radius:3px 14px 3px 14px; }
+.empty-state { color:#bbb3a9; }
+/* Guitar tuner */
+.tuner-screen { position:relative;min-height:calc(100dvh - 82px);padding-top:max(12px,env(safe-area-inset-top,0px));overflow:hidden; }
+.tuner-header { display:grid;grid-template-columns:37px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:68px; }
+.tuner-back,.back-button { width:34px;height:34px;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--paper);font-size:18px; }
+.tuner-song-heading { min-width:0; }
+.tuner-song-heading>span { font-size:8px;color:var(--acid); }
+.tuner-song-heading h1 { margin:4px 0;font:500 21px/1.02 Georgia,serif; }
+.tuner-song-heading p { margin:0;color:#9f9999;font-size:9px;line-height:1.35; }
+.auto-control { color:#c0b9b4;font-size:8px;letter-spacing:.12em; }
+.switch { background:#45414a!important; }
+.auto-control input:checked + .switch { background:var(--acid)!important; }
+.instrument-select { display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:7px;padding:11px 1px;border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;background:transparent;text-align:left; }
+.instrument-select span { color:var(--paper);font:500 13px Georgia,serif; }
+.instrument-select small { color:#948d90;font-size:8px;letter-spacing:.08em; }
+.tuning-display { height:90px;margin:0 -22px;background:repeating-linear-gradient(0deg,transparent 0 18px,rgba(243,237,223,.055) 19px 20px),repeating-linear-gradient(90deg,transparent 0 25px,rgba(243,237,223,.045) 26px 27px),linear-gradient(90deg,transparent 49.8%,rgba(243,237,223,.09) 50%,transparent 50.2%); }
+.note-sign { color:#b2aab0; }
+.meter-needle span { width:35px;height:35px;border:2px solid var(--paper);background:var(--app-bg);box-shadow:none; }
+.mic-status { min-height:24px;color:#a9a2a3;font-size:10px; }
+.guitar-guide { width:min(100%,360px);height:min(44vh,380px);min-height:250px;margin:0 auto; }
+.headstock-art { width:100%;height:100%; }
+.guitar-string path:last-child,.guitar-string path:nth-child(2) { transition:stroke .25s,filter .25s; }
+.guitar-string.checking path:nth-child(2),.guitar-string.active path:nth-child(2) { stroke:var(--acid)!important;stroke-width:3.3!important;filter:drop-shadow(0 0 7px var(--acid));animation:string-pulse 1.1s ease-in-out infinite alternate; }
+.guitar-string.tuned path:nth-child(2) { stroke:#91c94b!important;filter:drop-shadow(0 0 4px #91c94b); }
+.tuning-peg.checking .peg-ring,.tuning-peg.active .peg-ring { stroke:var(--acid)!important;stroke-width:3;filter:drop-shadow(0 0 7px var(--acid));animation:peg-pulse 1s ease-in-out infinite alternate; }
+.tuning-peg.tuned .peg-ring { stroke:#91c94b!important;filter:drop-shadow(0 0 5px #91c94b); }
+.string-target { border:1px solid rgba(243,237,223,.12)!important;border-radius:50%!important;background:#24212a!important;color:var(--paper)!important;font:500 14px Georgia,serif!important; }
+.string-target.current { border-color:var(--acid)!important;background:var(--acid)!important;color:#161518!important;box-shadow:0 0 0 5px rgba(215,250,88,.12)!important; }
+.string-target.checked { border-color:#91c94b!important;color:#c7f07a!important; }
+.tuning-checkline { display:flex;align-items:center;gap:8px;margin:0 2px;font-size:7px; }
+#tuningCheckProgress { color:var(--acid);font:500 14px Georgia,serif;letter-spacing:0; }
+#tuningCheckMeter { height:2px;background:#343039; }
+#tuningCheckMeter i { background:var(--acid); }
+.tuning-check-status { min-height:26px;margin:7px 2px 9px;color:#b1aaab;font-size:10px; }
+.tuner-readout { display:flex;align-items:baseline;gap:12px;padding:4px 2px 0; }
+.tuner-readout strong { color:var(--acid);font:500 42px/.9 Georgia,serif; }
+.tuner-readout span { color:#a29a9c;font-size:10px; }
+.target-note { margin:7px 2px;color:#d4ccc4;font-size:11px; }
+.mic-toggle { width:100%;min-height:45px;margin-top:5px;border:1px solid #625d57;border-radius:2px 15px 2px 15px;background:transparent;color:#e3dbcf;font-size:12px; }
+.open-guide-button.primary-action { width:100%;min-height:53px;margin-top:9px;border:0;border-radius:2px 18px 2px 18px;background:var(--acid);color:#171711;font-size:14px;font-weight:800;box-shadow:none; }
+.primary-action span { float:right;font-size:18px; }
+.tuning-details { margin-top:12px;border-top:1px solid var(--line); }
+.tuning-details summary { padding:12px 2px;color:#aaa2a2;font-size:10px; }
+.tuning-details p { color:#c0b8ad;font-size:11px;line-height:1.5; }
+/* Live lesson: play immediately, no onboarding wizard */
+.lesson-screen { padding-top:max(12px,env(safe-area-inset-top,0px)); }
+.lesson-screen .guide-header { display:flex;align-items:center;gap:12px;margin:0 0 12px; }
+.lesson-screen .guide-header h1 { margin:0;color:var(--acid);font:500 10px/1 Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase; }
+.lesson-screen .guide-song-title { margin:5px 0 0;color:var(--paper);font:500 20px/1.1 Georgia,serif; }
+.lesson-screen .lesson-flow,.lesson-screen .lesson-studio-launch,.lesson-screen #lessonOpenSyncGuide { display:none!important; }
+.lesson-progress-card { margin:0 0 13px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none; }
+.lesson-progress-copy { color:#a39c9a;font-size:9px; }
+.lesson-progress-copy strong { color:var(--acid);font:500 14px Georgia,serif; }
+.lesson-progress-track { height:2px;background:#3a363c; }
+.lesson-progress-track span { background:var(--acid);box-shadow:none;transition:width .35s ease; }
+.lesson-mode-switch { display:flex;gap:0;margin:0 0 10px;border-bottom:1px solid var(--line); }
+.lesson-mode { padding:8px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:#989193;font-size:10px; }
+.lesson-mode.active { border-color:var(--acid);background:transparent;color:var(--acid); }
+.lesson-settings { border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;background:transparent; }
+.lesson-settings summary { padding:9px 2px;color:#aaa3a1;font-size:10px; }
+.lesson-settings label,.lesson-tempo-control { color:#b8b0ad; }
+.lesson-settings select { border-radius:2px 9px 2px 9px;background:#26232b;color:var(--paper); }
+.lesson-note-card { position:relative;display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 12px;min-height:210px;margin:13px 0 10px;padding:18px 19px;overflow:hidden;border:1px solid rgba(243,237,223,.14);border-radius:4px 28px 4px 28px;background:#1d1b22;box-shadow:none; }
+.lesson-note-card::before { position:absolute;inset:0 0 0 auto;width:42%;content:"";background:repeating-linear-gradient(90deg,transparent 0 21px,rgba(243,237,223,.055) 22px 23px);mask-image:linear-gradient(90deg,transparent,#000);pointer-events:none; }
+.lesson-note-card::after { position:absolute;top:-35px;right:-33px;width:160px;height:160px;border:1px solid rgba(215,250,88,.12);border-radius:50%;content:"";box-shadow:0 0 0 16px rgba(215,250,88,.025),0 0 0 32px rgba(215,250,88,.018); }
+.lesson-note-card>* { position:relative;z-index:1; }
+.lesson-note-card .guide-eyebrow { grid-column:1/-1;color:#aaa2a0;font-size:8px;letter-spacing:.15em; }
+.lesson-target-note { color:var(--acid);font:500 clamp(64px,19vw,108px)/.85 Georgia,serif;letter-spacing:-.08em;text-shadow:none; }
+.lesson-target-position { grid-column:1/-1;margin:0;color:#ccc3b8;font-size:11px; }
+.lesson-pitch-readout { display:grid;justify-items:end;gap:4px; }
+.lesson-pitch-readout strong { color:#f3eddf;font:500 34px Georgia,serif; }
+.lesson-pitch-readout span { color:#a7a0a0;font-size:8px; }
+.lesson-pitch-meter { width:95px;height:2px;background:#524e52; }
+.lesson-pitch-meter i { background:var(--acid); }
+.lesson-pitch-meter b { background:#f3eddf; }
+.lesson-chord-line { grid-column:1/-1;display:flex;align-items:center;gap:9px;margin-top:7px;padding-top:10px;border-top:1px solid var(--line); }
+.lesson-chord-line span { color:#a49c9c;font-size:7px;letter-spacing:.16em; }
+.lesson-chord-line strong { color:var(--violet);font:500 16px Georgia,serif; }
+.lesson-chord-diagram { display:none!important; }
+.lesson-finger-legend { display:none!important; }
+.lesson-string-progress { display:flex;grid-column:1/-1;gap:5px; }
+.lesson-string-marker { border-radius:1px 7px 1px 7px;background:#343039;color:#bcb3b4; }
+.lesson-string-marker.current { background:var(--acid);color:#191a12;box-shadow:none; }
+.lesson-string-marker.played { background:#5a7033;color:#e1f6b6; }
+.lesson-live-playback { position:relative;display:grid;grid-template-columns:auto 1fr;gap:2px 13px;margin:10px 0;padding:13px 15px 15px;border:0;border-left:2px solid var(--coral);border-radius:0;background:#211e25;box-shadow:none; }
+.lesson-live-playback>div:first-child,.lesson-live-playback>div:nth-child(2) { display:flex;align-items:baseline;gap:8px; }
+.lesson-live-playback span:not(.lesson-beat-pips *) { color:#989093;font-size:7px;letter-spacing:.14em; }
+.lesson-live-playback strong { color:#efe7d9;font:500 13px Georgia,serif; }
+.lesson-beat-pips { grid-column:1/-1;display:flex;gap:5px;margin-top:8px; }
+.lesson-beat-pips i { flex:1;height:4px;background:#403b43; }
+.lesson-beat-pips i.current { background:var(--acid);box-shadow:0 0 8px rgba(215,250,88,.5);animation:beat-hit .4s ease-out; }
+.lesson-beat-pips i.passed { background:#737d4d; }
+.lesson-playback-meter { position:absolute;right:0;bottom:0;left:0;height:2px;background:#332f35; }
+.lesson-playback-meter i { background:var(--acid); }
+.lesson-status { min-height:31px;margin:10px 1px;color:#d5cdc1;font-size:11px;line-height:1.45; }
+.lesson-status.correct { color:var(--acid); }
+.lesson-actions { display:grid;grid-template-columns:1fr 1fr;gap:7px; }
+.lesson-actions .secondary-action { min-height:40px;border:1px solid var(--line);border-radius:2px 11px 2px 11px;background:transparent;color:#c7bfb6;font-size:10px; }
+#playLessonTrackButton { display:none; }
+.lesson-actions .live-practice-button { grid-column:1/-1;min-height:50px;border:0;border-radius:2px 17px 2px 17px;background:var(--acid);color:#171711;font-size:13px;font-weight:800;box-shadow:none; }
+.lesson-actions .live-practice-button.active { background:var(--coral);color:#200f0d; }
+.lesson-screen>.mic-toggle { margin-top:8px;border-color:#554f53; }
+.lesson-next-button,.lesson-restart-button { border-radius:2px 12px 2px 12px; }
+/* Utility tools: tactile workbench, no generic tiles */
+.tools-screen .page-heading { margin:3px 0 22px;padding-bottom:15px;border-bottom:1px solid var(--line); }
+.tools-screen .page-heading h1 { font:500 clamp(38px,11vw,57px)/.92 Georgia,serif;letter-spacing:-.06em; }
+.tool-card,.tool-panel { border:0;border-radius:3px 22px 3px 22px;background:#211e25;box-shadow:none; }
+.tool-card { min-height:82px;margin:0 0 8px;padding:14px; }
+.tool-card:first-of-type { background:#d7fa58;color:#1b1b15; }
+.tool-card:first-of-type p,.tool-card:first-of-type .tool-arrow { color:#46502c; }
+.tool-card h2,.tool-panel h2 { font:500 18px Georgia,serif; }
+.tool-card p { color:#aaa2a0;font-size:10px; }
+.tool-icon { border-radius:3px 12px 3px 12px;background:#33303a;color:var(--acid); }
+.tool-icon.purple { background:#302b3e;color:var(--violet); }
+.tool-panel { margin:10px 0;padding:17px;border-top:1px solid var(--line); }
+.metronome-readout strong { color:var(--acid);font:500 66px Georgia,serif;text-shadow:none; }
+.metronome-actions button { min-height:43px;border-radius:2px 12px 2px 12px; }
+.chord-library-buttons button { border-radius:2px 9px 2px 9px; }
+/* Navigation as a narrow strip on an amp */
+.bottom-nav { min-height:70px;padding:7px 8px calc(7px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(243,237,223,.13);background:#17151b;box-shadow:none; }
+.nav-item { gap:4px;border-radius:2px 10px 2px 10px;color:#817b80;font-size:8px;font-weight:700;letter-spacing:.025em; }
+.nav-item svg { width:21px;height:21px;stroke-width:1.7; }
+.nav-item.active { background:transparent;color:var(--acid); }
+.nav-item.active::before { position:absolute;top:0;width:17px;height:2px;background:var(--acid);content:""; }
+.nav-item.active svg { transform:translateY(-1px);filter:none; }
+.nav-item[aria-disabled="true"] { opacity:.28; }
+@keyframes string-pulse { to { opacity:.68; } }
+@keyframes peg-pulse { to { stroke-width:5; } }
+@keyframes beat-hit { 0% { transform:scaleY(1); } 45% { transform:scaleY(2.4); } 100% { transform:scaleY(1); } }
+@media(max-width:380px) {
+  .screen { padding-right:16px;padding-left:16px; }
+  .tuning-display { margin-right:-16px;margin-left:-16px; }
+  .lesson-note-card { min-height:190px;padding:15px; }
+  .lesson-target-note { font-size:66px; }
+  .lesson-pitch-readout strong { font-size:28px; }
+}
+@media(prefers-reduced-motion:reduce) { .guitar-string.checking path:nth-child(2),.tuning-peg.checking .peg-ring { animation:none; } }
+
