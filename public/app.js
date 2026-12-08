@@ -1,0 +1,625 @@
+const tg = window.Telegram?.WebApp;
+
+if (tg) {
+    tg.ready();
+    tg.expand();
+    tg.setHeaderColor?.('bg_color');
+    tg.setBackgroundColor?.('bg_color');
+}
+
+const songList = document.getElementById('songList');
+const emptyState = document.getElementById('emptyState');
+const search = document.getElementById('search');
+const selectedSong = document.getElementById('selectedSong');
+const tuning = document.getElementById('tuning');
+const tuningNote = document.getElementById('tuningNote');
+const source = document.getElementById('source');
+const micStatus = document.getElementById('micStatus');
+const micToggle = document.getElementById('micToggle');
+const stringTargets = document.getElementById('stringTargets');
+const detectedNote = document.getElementById('detectedNote');
+const centsReading = document.getElementById('centsReading');
+const targetNote = document.getElementById('targetNote');
+const meterNeedle = document.getElementById('meterNeedle');
+const autoTuneToggle = document.getElementById('autoTuneToggle');
+const openGuideButton = document.getElementById('openGuideButton');
+const guideNav = document.getElementById('guideNav');
+const guideBack = document.getElementById('guideBack');
+const guideAudio = document.getElementById('guideAudio');
+const audioFile = document.getElementById('audioFile');
+const audioFileName = document.getElementById('audioFileName');
+const guideStatus = document.getElementById('guideStatus');
+const guideSongTitle = document.getElementById('guideSongTitle');
+const guideSectionTitle = document.getElementById('guideSectionTitle');
+const guideDescription = document.getElementById('guideDescription');
+const guideSource = document.getElementById('guideSource');
+const currentChord = document.getElementById('currentChord');
+const nextChord = document.getElementById('nextChord');
+const chordDiagram = document.getElementById('chordDiagram');
+const chordSequence = document.getElementById('chordSequence');
+const calibrateButton = document.getElementById('calibrateButton');
+const markChordButton = document.getElementById('markChordButton');
+const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+const STANDARD_OPEN_STRING_MIDI = [40, 45, 50, 55, 59, 64];
+const ANALYSIS_WINDOW_SIZE = 2048;
+
+let selectedSongData = null;
+let selectedStringIndex = 0;
+let audioContext = null;
+let microphoneStream = null;
+let analyser = null;
+let sampleBuffer = null;
+let analysisTimer = null;
+let favorites = loadFavorites();
+let guideSongData = null;
+let guideAudioKey = '';
+let guideObjectUrl = null;
+let guideEvents = [];
+let calibrationIndex = 0;
+let calibrationActive = false;
+let visibleGuideChordIndex = -1;
+
+function loadFavorites() {
+    try {
+        return new Set(JSON.parse(localStorage.getItem('guitarru:favorites') || '[]'));
+    } catch {
+        return new Set();
+    }
+}
+
+function saveFavorites() {
+    try {
+        localStorage.setItem('guitarru:favorites', JSON.stringify([...favorites]));
+    } catch {
+        // Favorites remain available for this session if storage is unavailable.
+    }
+}
+
+function createHeartIcon() {
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M20.8 8.8c0 4.2-8.8 10.1-8.8 10.1S3.2 13 3.2 8.8A4.3 4.3 0 0 1 11 6.1l1 1 1-1a4.3 4.3 0 0 1 7.8 2.7Z');
+    icon.append(path);
+    return icon;
+}
+
+function renderSongs(query = '') {
+    const normalizedQuery = query.trim().toLocaleLowerCase('ru');
+    const matches = SONGS.filter(song =>
+        `${song.artist} ${song.title}`.toLocaleLowerCase('ru').includes(normalizedQuery)
+    );
+    songList.replaceChildren();
+    emptyState.hidden = matches.length > 0;
+
+    matches.forEach((song, index) => {
+        const row = document.createElement('article');
+        row.className = 'song-row';
+
+        const selectButton = document.createElement('button');
+        selectButton.className = 'song';
+        selectButton.type = 'button';
+        selectButton.addEventListener('click', () => selectSong(song));
+
+        const artwork = document.createElement('span');
+        artwork.className = `song-art song-art-${index % 3}`;
+        artwork.setAttribute('aria-hidden', 'true');
+        artwork.textContent = song.artist.slice(0, 1);
+
+        const copy = document.createElement('span');
+        copy.className = 'song-copy';
+        const title = document.createElement('span');
+        title.className = 'song-title';
+        title.textContent = song.title;
+        const artist = document.createElement('span');
+        artist.className = 'song-artist';
+        artist.textContent = song.artist;
+        copy.append(title, artist);
+        selectButton.append(artwork, copy);
+
+        const favorite = document.createElement('button');
+        favorite.className = 'favorite-button';
+        favorite.type = 'button';
+        favorite.setAttribute('aria-label', favorites.has(song.id) ? 'Убрать из избранного' : 'В избранное');
+        favorite.setAttribute('aria-pressed', String(favorites.has(song.id)));
+        favorite.append(createHeartIcon());
+        favorite.addEventListener('click', () => {
+            if (favorites.has(song.id)) favorites.delete(song.id);
+            else favorites.add(song.id);
+            saveFavorites();
+            const isFavorite = favorites.has(song.id);
+            favorite.setAttribute('aria-label', isFavorite ? 'Убрать из избранного' : 'В избранное');
+            favorite.setAttribute('aria-pressed', String(isFavorite));
+        });
+
+        row.append(selectButton, favorite);
+        songList.append(row);
+    });
+}
+
+function showScreen(screenId) {
+    if (screenId === 'guideScreen' && !guideSongData) return;
+    document.querySelectorAll('.screen').forEach(screen => {
+        screen.hidden = screen.id !== screenId;
+    });
+    document.querySelectorAll('.nav-item').forEach(item => {
+        const active = item.dataset.screen === screenId;
+        item.classList.toggle('active', active);
+        if (active) item.setAttribute('aria-current', 'page');
+        else item.removeAttribute('aria-current');
+    });
+    if (tg) tg.HapticFeedback?.selectionChanged?.();
+}
+
+document.querySelectorAll('.nav-item').forEach(item => {
+    item.addEventListener('click', () => {
+        if (item.getAttribute('aria-disabled') === 'true') return;
+        showScreen(item.dataset.screen);
+    });
+});
+
+function getStringMidi(song, index) {
+    return song?.midi?.[index] ?? STANDARD_OPEN_STRING_MIDI[index];
+}
+
+function midiToFrequency(midi) {
+    return 440 * (2 ** ((midi - 69) / 12));
+}
+
+function midiToNote(midi) {
+    const roundedMidi = Math.round(midi);
+    const pitchClass = NOTE_NAMES[((roundedMidi % 12) + 12) % 12];
+    const octave = Math.floor(roundedMidi / 12) - 1;
+    return `${pitchClass}${octave}`;
+}
+
+function updateStringSelection() {
+    [...stringTargets.children].forEach((button, index) => {
+        button.setAttribute('aria-pressed', String(index === selectedStringIndex));
+    });
+    document.querySelectorAll('.tuning-peg, .guitar-string').forEach(part => {
+        part.classList.toggle('active', Number(part.dataset.stringIndex) === selectedStringIndex);
+    });
+    updateTargetLabel();
+}
+
+function renderStringTargets() {
+    stringTargets.replaceChildren();
+    for (let index = 0; index < 6; index += 1) {
+        const midi = getStringMidi(selectedSongData, index);
+        const button = document.createElement('button');
+        button.className = 'string-target';
+        button.type = 'button';
+        button.dataset.stringIndex = String(index);
+        button.textContent = midiToNote(midi);
+        button.setAttribute('aria-label', `${6 - index}-я струна, ${midiToNote(midi)}`);
+        button.setAttribute('aria-pressed', String(index === selectedStringIndex));
+        button.addEventListener('click', () => {
+            selectedStringIndex = index;
+            autoTuneToggle.checked = false;
+            updateStringSelection();
+            resetReading();
+        });
+        stringTargets.append(button);
+    }
+    updateStringSelection();
+}
+
+function updateTargetLabel() {
+    const midi = getStringMidi(selectedSongData, selectedStringIndex);
+    const frequency = midiToFrequency(midi);
+    targetNote.textContent = `${6 - selectedStringIndex}-я струна · цель ${midiToNote(midi)} · ${frequency.toFixed(1)} Гц`;
+}
+
+function selectSong(song) {
+    selectedSongData = song;
+    selectedStringIndex = 0;
+    tuning.textContent = song.tuningName;
+    selectedSong.textContent = `${song.artist} — ${song.title}`;
+    tuningNote.textContent = song.note;
+    source.href = song.sourceUrl;
+    source.textContent = song.sourceLabel;
+    source.hidden = !song.sourceUrl;
+    guideSongData = song.guide ? song : null;
+    openGuideButton.disabled = !guideSongData;
+    openGuideButton.textContent = guideSongData ? 'Учить по синхронному гайду' : 'Разбор этой песни скоро появится';
+    guideNav.setAttribute('aria-disabled', String(!guideSongData));
+    autoTuneToggle.checked = true;
+    renderStringTargets();
+    resetReading();
+    showScreen('tunerScreen');
+}
+
+const CHORD_FINGERINGS = {
+    Dm: [null, null, 0, 2, 3, 1],
+    Gm: [3, 5, 5, 3, 3, 3],
+    A: [null, 0, 2, 2, 2, 0]
+};
+
+function getCalibrationStorageKey() {
+    return `guitarru:guide:${guideSongData.id}`;
+}
+
+function openSongGuide() {
+    if (!guideSongData?.guide) return;
+    guideSongTitle.textContent = `${guideSongData.artist} — ${guideSongData.title}`;
+    guideSectionTitle.textContent = guideSongData.guide.section;
+    guideDescription.textContent = guideSongData.guide.description;
+    guideSource.href = guideSongData.guide.chordSourceUrl;
+    guideSource.textContent = guideSongData.guide.chordSourceLabel;
+    renderChordSequence();
+
+    try {
+        const saved = JSON.parse(localStorage.getItem(getCalibrationStorageKey()) || 'null');
+        if (saved?.audioKey === guideAudioKey && Array.isArray(saved.events)) {
+            guideEvents = saved.events;
+            guideStatus.textContent = 'Для этого аудиофайла уже сохранена разметка. Запусти запись — подсказки пойдут по времени.';
+        } else {
+            guideEvents = [];
+            guideStatus.textContent = guideAudioKey
+                ? 'Отметь смены аккордов для этой версии аудиозаписи.'
+                : 'Сначала выбери аудиофайл песни.';
+        }
+    } catch {
+        guideEvents = [];
+        guideStatus.textContent = 'Сначала выбери аудиофайл песни.';
+    }
+    calibrationActive = false;
+    calibrationIndex = 0;
+    calibrateButton.disabled = !guideAudioKey;
+    calibrateButton.textContent = guideEvents.length ? 'Переразметить фрагмент' : 'Начать разметку';
+    markChordButton.disabled = true;
+    setGuideChord(0);
+    showScreen('guideScreen');
+}
+
+function renderChordSequence() {
+    chordSequence.replaceChildren();
+    guideSongData.guide.chords.forEach((chord, index) => {
+        const step = document.createElement('span');
+        step.className = 'chord-step';
+        step.textContent = chord;
+        step.dataset.chordIndex = String(index);
+        chordSequence.append(step);
+    });
+    updateSequenceHighlight();
+}
+
+function updateSequenceHighlight() {
+    chordSequence.querySelectorAll('.chord-step').forEach((step, index) => {
+        step.classList.toggle('active', index === visibleGuideChordIndex);
+    });
+    const activeStep = chordSequence.querySelector('.chord-step.active');
+    activeStep?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+}
+
+function drawChord(name) {
+    const fingering = CHORD_FINGERINGS[name];
+    if (!fingering) {
+        chordDiagram.textContent = '';
+        return;
+    }
+    const fretted = fingering.filter(fret => fret > 0);
+    const firstFret = Math.min(...fretted) > 1 ? Math.min(...fretted) : 1;
+    const fretTop = 34;
+    const fretHeight = 24;
+    let markup = '<svg viewBox="0 0 120 140" role="img" aria-label="Схема аккорда ' + name + '">';
+    for (let stringIndex = 0; stringIndex < 6; stringIndex += 1) {
+        const x = 16 + stringIndex * 17.6;
+        markup += `<line x1="${x}" y1="${fretTop}" x2="${x}" y2="${fretTop + fretHeight * 4}" stroke="#9298a2" stroke-width="1.3"/>`;
+        const fret = fingering[stringIndex];
+        markup += fret === null
+            ? `<text x="${x}" y="22" text-anchor="middle" fill="#b7bfce" font-size="13">×</text>`
+            : fret === 0
+                ? `<circle cx="${x}" cy="19" r="4" fill="none" stroke="#b7bfce" stroke-width="1.5"/>`
+                : '';
+    }
+    for (let fretLine = 0; fretLine <= 4; fretLine += 1) {
+        const y = fretTop + fretLine * fretHeight;
+        markup += `<line x1="16" y1="${y}" x2="104" y2="${y}" stroke="${fretLine === 0 && firstFret === 1 ? '#f2f3f5' : '#747a84'}" stroke-width="${fretLine === 0 && firstFret === 1 ? 3 : 1.3}"/>`;
+    }
+    if (firstFret > 1) markup += `<text x="4" y="${fretTop + 1.5 * fretHeight}" fill="#b7bfce" font-size="10">${firstFret}</text>`;
+    fingering.forEach((fret, stringIndex) => {
+        if (fret === null || fret === 0) return;
+        const x = 16 + stringIndex * 17.6;
+        const y = fretTop + (fret - firstFret + 0.5) * fretHeight;
+        markup += `<circle cx="${x}" cy="${y}" r="6" fill="#13c99d"/>`;
+    });
+    markup += '</svg>';
+    chordDiagram.innerHTML = markup;
+}
+
+function setGuideChord(index) {
+    if (!guideSongData?.guide) return;
+    const chords = guideSongData.guide.chords;
+    visibleGuideChordIndex = Math.max(0, Math.min(index, chords.length - 1));
+    const chord = chords[visibleGuideChordIndex];
+    currentChord.textContent = chord;
+    nextChord.textContent = visibleGuideChordIndex + 1 < chords.length
+        ? `Следом: ${chords[visibleGuideChordIndex + 1]}`
+        : 'Последний аккорд фрагмента';
+    drawChord(chord);
+    updateSequenceHighlight();
+}
+
+function updateGuideFromAudio() {
+    if (!guideSongData?.guide || calibrationActive || guideEvents.length === 0) return;
+    let activeIndex = 0;
+    for (let index = 1; index < guideEvents.length; index += 1) {
+        if (guideAudio.currentTime >= guideEvents[index].time) activeIndex = index;
+        else break;
+    }
+    setGuideChord(activeIndex);
+}
+
+function persistGuideEvents() {
+    if (!guideSongData || !guideAudioKey) return;
+    try {
+        localStorage.setItem(getCalibrationStorageKey(), JSON.stringify({ audioKey: guideAudioKey, events: guideEvents }));
+    } catch {
+        guideStatus.textContent = 'Не удалось сохранить разметку в этом браузере.';
+    }
+}
+
+function startCalibration() {
+    if (!guideSongData?.guide || !guideAudioKey) return;
+    calibrationActive = true;
+    calibrationIndex = 0;
+    guideEvents = [{ time: guideAudio.currentTime, chord: guideSongData.guide.chords[0] }];
+    setGuideChord(0);
+    calibrateButton.disabled = true;
+    markChordButton.disabled = false;
+    markChordButton.textContent = `Следующий: ${guideSongData.guide.chords[1]}`;
+    guideStatus.textContent = `Разметка: ${guideSongData.guide.chords[0]}. Нажимай кнопку в момент каждой смены аккорда.`;
+    guideAudio.play().catch(() => {
+        guideStatus.textContent = 'Нажми Play на аудиозаписи, затем продолжи разметку.';
+    });
+}
+
+function markNextChord() {
+    if (!calibrationActive || !guideSongData?.guide) return;
+    const chords = guideSongData.guide.chords;
+    calibrationIndex += 1;
+    if (calibrationIndex >= chords.length) {
+        calibrationActive = false;
+        markChordButton.disabled = true;
+        markChordButton.textContent = 'Разметка готова';
+        calibrateButton.disabled = false;
+        calibrateButton.textContent = 'Переразметить фрагмент';
+        persistGuideEvents();
+        guideStatus.textContent = `Готово: отмечено ${guideEvents.length} смен аккорда. Теперь Play будет переключать подсказки синхронно.`;
+        updateGuideFromAudio();
+        return;
+    }
+
+    const chord = chords[calibrationIndex];
+    guideEvents.push({ time: guideAudio.currentTime, chord });
+    setGuideChord(calibrationIndex);
+    if (calibrationIndex === chords.length - 1) {
+        calibrationActive = false;
+        markChordButton.disabled = true;
+        markChordButton.textContent = 'Разметка готова';
+        calibrateButton.disabled = false;
+        calibrateButton.textContent = 'Переразметить фрагмент';
+        persistGuideEvents();
+        guideStatus.textContent = `Готово: отмечено ${guideEvents.length} смен аккорда. Теперь Play будет переключать подсказки синхронно.`;
+        updateGuideFromAudio();
+        return;
+    }
+    markChordButton.textContent = calibrationIndex + 1 < chords.length
+        ? `Следующий: ${chords[calibrationIndex + 1]}`
+        : 'Последняя смена';
+    guideStatus.textContent = `Отмечено ${calibrationIndex + 1} из ${chords.length} аккордов · сейчас ${chord}`;
+}
+
+openGuideButton.addEventListener('click', openSongGuide);
+guideBack.addEventListener('click', () => showScreen('tunerScreen'));
+audioFile.addEventListener('change', () => {
+    const file = audioFile.files?.[0];
+    if (!file) return;
+    if (guideObjectUrl) URL.revokeObjectURL(guideObjectUrl);
+    guideObjectUrl = URL.createObjectURL(file);
+    guideAudioKey = `${file.name}|${file.size}|${file.lastModified}`;
+    guideAudio.src = guideObjectUrl;
+    guideAudio.load();
+    audioFileName.textContent = file.name;
+    guideEvents = [];
+    calibrationActive = false;
+    markChordButton.disabled = true;
+    markChordButton.textContent = 'Следующий аккорд';
+    calibrateButton.disabled = false;
+    calibrateButton.textContent = 'Начать разметку';
+    guideStatus.textContent = 'Файл загружен. Перемотай к началу нужного фрагмента и начни разметку.';
+});
+calibrateButton.addEventListener('click', startCalibration);
+markChordButton.addEventListener('click', markNextChord);
+guideAudio.addEventListener('timeupdate', updateGuideFromAudio);
+guideAudio.addEventListener('seeked', updateGuideFromAudio);
+guideAudio.addEventListener('ended', () => {
+    if (calibrationActive) {
+        calibrationActive = false;
+        markChordButton.disabled = true;
+        calibrateButton.disabled = false;
+        guideStatus.textContent = 'Запись закончилась до завершения разметки. Начни разметку заново или выбери более короткий фрагмент.';
+    }
+});
+
+autoTuneToggle.addEventListener('change', () => {
+    if (autoTuneToggle.checked) {
+        micStatus.textContent = 'Автоматический выбор струны включён.';
+    } else {
+        micStatus.textContent = 'Выбери струну на схеме.';
+    }
+});
+
+function resetReading() {
+    detectedNote.textContent = '—';
+    centsReading.textContent = 'Ожидаю звук';
+    meterNeedle.style.left = '50%';
+    meterNeedle.dataset.inTune = 'false';
+}
+
+function estimatePitch(samples, sampleRate) {
+    let energy = 0;
+    for (let index = 0; index < ANALYSIS_WINDOW_SIZE; index += 1) {
+        energy += samples[index] * samples[index];
+    }
+    const rms = Math.sqrt(energy / ANALYSIS_WINDOW_SIZE);
+    if (rms < 0.008) return { frequency: null, reason: 'quiet' };
+
+    const minLag = Math.floor(sampleRate / 360);
+    const maxLag = Math.min(Math.floor(sampleRate / 65), Math.floor(ANALYSIS_WINDOW_SIZE / 2));
+    const difference = new Float64Array(maxLag + 1);
+    const normalizedDifference = new Float64Array(maxLag + 1);
+    let runningDifference = 0;
+
+    for (let lag = 1; lag <= maxLag; lag += 1) {
+        let sum = 0;
+        const limit = ANALYSIS_WINDOW_SIZE - lag;
+        for (let index = 0; index < limit; index += 2) {
+            const delta = samples[index] - samples[index + lag];
+            sum += delta * delta;
+        }
+        difference[lag] = sum;
+        runningDifference += sum;
+        normalizedDifference[lag] = runningDifference === 0 ? 1 : (sum * lag) / runningDifference;
+    }
+
+    let bestLag = -1;
+    for (let lag = minLag; lag < maxLag; lag += 1) {
+        if (normalizedDifference[lag] < 0.16 && normalizedDifference[lag] <= normalizedDifference[lag + 1]) {
+            bestLag = lag;
+            break;
+        }
+    }
+
+    if (bestLag === -1) {
+        let bestValue = Infinity;
+        for (let lag = minLag; lag <= maxLag; lag += 1) {
+            if (normalizedDifference[lag] < bestValue) {
+                bestValue = normalizedDifference[lag];
+                bestLag = lag;
+            }
+        }
+        if (bestValue > 0.35) return { frequency: null, reason: 'unclear' };
+    }
+
+    const previous = normalizedDifference[Math.max(1, bestLag - 1)];
+    const current = normalizedDifference[bestLag];
+    const next = normalizedDifference[Math.min(maxLag, bestLag + 1)];
+    const curvature = previous - (2 * current) + next;
+    const adjustment = curvature === 0 ? 0 : (0.5 * (previous - next)) / curvature;
+    const refinedLag = bestLag + Math.max(-1, Math.min(1, adjustment));
+    return { frequency: sampleRate / refinedLag, reason: null };
+}
+
+function analyzeMicrophone() {
+    if (!analyser || !audioContext || !sampleBuffer) return;
+    analyser.getFloatTimeDomainData(sampleBuffer);
+    const result = estimatePitch(sampleBuffer, audioContext.sampleRate);
+    if (!result.frequency) {
+        detectedNote.textContent = '—';
+        centsReading.textContent = result.reason === 'quiet' ? 'Сыграй выбранную струну' : 'Сыграй одну струну чище';
+        meterNeedle.style.left = '50%';
+        return;
+    }
+
+    const midi = 69 + (12 * Math.log2(result.frequency / 440));
+    if (autoTuneToggle.checked) {
+        let closestString = 0;
+        let closestDistance = Infinity;
+        for (let index = 0; index < 6; index += 1) {
+            const distance = Math.abs(midi - getStringMidi(selectedSongData, index));
+            if (distance < closestDistance) {
+                closestDistance = distance;
+                closestString = index;
+            }
+        }
+        if (closestString !== selectedStringIndex) {
+            selectedStringIndex = closestString;
+            updateStringSelection();
+        }
+    }
+
+    const targetMidi = getStringMidi(selectedSongData, selectedStringIndex);
+    const targetFrequency = midiToFrequency(targetMidi);
+    const targetCents = 1200 * Math.log2(result.frequency / targetFrequency);
+    detectedNote.textContent = midiToNote(midi);
+    if (Math.abs(targetCents) <= 5) centsReading.textContent = 'В строю';
+    else if (targetCents < 0) centsReading.textContent = `Ниже цели на ${Math.round(Math.abs(targetCents))} центов`;
+    else centsReading.textContent = `Выше цели на ${Math.round(targetCents)} центов`;
+    meterNeedle.style.left = `${50 + Math.max(-48, Math.min(48, targetCents))}%`;
+    meterNeedle.dataset.inTune = String(Math.abs(targetCents) <= 5);
+}
+
+async function startMicrophone() {
+    if (!navigator.mediaDevices?.getUserMedia) {
+        micStatus.textContent = 'Для микрофона открой Mini App через HTTPS.';
+        return;
+    }
+    micToggle.disabled = true;
+    micStatus.textContent = 'Запрашиваю доступ к микрофону…';
+    try {
+        microphoneStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+        });
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) throw new Error('В этом браузере нет поддержки аудиоанализа.');
+        audioContext = new AudioContextClass();
+        await audioContext.resume();
+        analyser = audioContext.createAnalyser();
+        analyser.fftSize = 4096;
+        analyser.smoothingTimeConstant = 0;
+        sampleBuffer = new Float32Array(analyser.fftSize);
+        audioContext.createMediaStreamSource(microphoneStream).connect(analyser);
+        analysisTimer = window.setInterval(analyzeMicrophone, 90);
+        micToggle.textContent = 'Выключить микрофон';
+        micStatus.textContent = 'Микрофон включён · сыграй любую струну';
+        resetReading();
+    } catch (error) {
+        stopMicrophone();
+        if (error.name === 'NotAllowedError' || error.name === 'SecurityError') {
+            micStatus.textContent = 'Разреши доступ к микрофону в Telegram или настройках браузера.';
+        } else if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
+            micStatus.textContent = 'Микрофон не найден. Подключи микрофон и попробуй снова.';
+        } else {
+            micStatus.textContent = error.message || 'Не удалось включить микрофон.';
+        }
+    } finally {
+        micToggle.disabled = false;
+    }
+}
+
+function stopMicrophone() {
+    if (analysisTimer !== null) {
+        window.clearInterval(analysisTimer);
+        analysisTimer = null;
+    }
+    microphoneStream?.getTracks().forEach(track => track.stop());
+    microphoneStream = null;
+    analyser = null;
+    sampleBuffer = null;
+    if (audioContext) {
+        audioContext.close().catch(() => {});
+        audioContext = null;
+    }
+    micToggle.textContent = 'Включить микрофон';
+    micToggle.disabled = false;
+    micStatus.textContent = 'Микрофон выключен';
+    resetReading();
+}
+
+micToggle.addEventListener('click', () => {
+    if (microphoneStream) stopMicrophone();
+    else startMicrophone();
+});
+search.addEventListener('input', () => renderSongs(search.value));
+window.addEventListener('pagehide', () => {
+    stopMicrophone();
+    if (guideObjectUrl) URL.revokeObjectURL(guideObjectUrl);
+});
+renderSongs();
+renderStringTargets();
+showScreen('songsScreen');
+
