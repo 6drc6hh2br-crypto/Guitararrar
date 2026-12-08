@@ -21,6 +21,12 @@
                 <input type="search" id="search" placeholder="Поиск исполнителей или песен" autocomplete="off">
             </label>
 
+            <div class="difficulty-filters" role="group" aria-label="Сложность песен">
+                <button class="difficulty-filter active" type="button" data-difficulty="all" aria-pressed="true">Все</button>
+                <button class="difficulty-filter" type="button" data-difficulty="beginner" aria-pressed="false">Начинающим</button>
+                <button class="difficulty-filter" type="button" data-difficulty="intermediate" aria-pressed="false">Средние</button>
+            </div>
+
             <div class="list-caption">ПОПУЛЯРНЫЕ ПЕСНИ</div>
             <section id="songList" class="song-list" aria-live="polite"></section>
             <p id="emptyState" class="empty-state" hidden>Ничего не найдено</p>
@@ -104,13 +110,46 @@
             </div>
             <p id="targetNote" class="target-note">Выбери песню или настрой любую струну</p>
             <button id="micToggle" class="mic-toggle" type="button">Включить микрофон</button>
-            <button id="openGuideButton" class="open-guide-button" type="button" disabled>Разбор песни</button>
+            <button id="openGuideButton" class="open-guide-button primary-action" type="button" disabled>Начать урок</button>
+            <button id="openSyncGuideButton" class="open-guide-button" type="button" disabled>Синхронизировать с записью</button>
 
             <details class="tuning-details">
                 <summary id="selectedSong">Как настроить струну?</summary>
                 <p id="tuningNote">Выбери ноту у нужной струны на схеме. Индикатор покажет, натянуть струну или ослабить.</p>
                 <a id="source" class="source" target="_blank" rel="noopener noreferrer" hidden>Источник строя</a>
             </details>
+        </section>
+
+        <section id="lessonScreen" class="screen lesson-screen" aria-labelledby="lessonHeading" hidden>
+            <header class="guide-header">
+                <button id="lessonBack" class="back-button" type="button" aria-label="Назад к песне">‹</button>
+                <div><h1 id="lessonHeading">Урок по песне</h1><p id="lessonSongTitle" class="guide-song-title"></p></div>
+            </header>
+
+            <div class="lesson-progress-card">
+                <div class="lesson-progress-copy"><span id="lessonProgressText">Шаг 1 из 1</span><strong id="lessonProgressPercent">0%</strong></div>
+                <div class="lesson-progress-track"><span id="lessonProgressBar"></span></div>
+            </div>
+
+            <div class="lesson-note-card">
+                <span class="guide-eyebrow">СЫГРАЙ ЭТУ НОТУ</span>
+                <strong id="lessonTargetNote" class="lesson-target-note">E2</strong>
+                <p id="lessonTargetPosition" class="lesson-target-position">6-я струна · открытая</p>
+                <div class="lesson-chord-line">Аккорд <strong id="lessonChordName">Am</strong></div>
+                <div id="lessonChordDiagram" class="lesson-chord-diagram" aria-label="Аппликатура аккорда"></div>
+            </div>
+
+            <p id="lessonStatus" class="lesson-status" aria-live="polite">Нажми «Включить микрофон» и сыграй указанную ноту.</p>
+
+            <div class="lesson-actions">
+                <button id="listenTargetButton" class="secondary-action" type="button">Послушать ноту</button>
+                <button id="playLessonTrackButton" class="secondary-action" type="button">Сыграть пример</button>
+            </div>
+            <button id="lessonMicToggle" class="mic-toggle" type="button">Включить микрофон</button>
+            <button id="lessonNextButton" class="lesson-next-button" type="button" disabled>Сначала сыграй верную ноту</button>
+            <button id="lessonRestartButton" class="lesson-restart-button" type="button">Начать сначала</button>
+            <button id="lessonOpenSyncGuide" class="lesson-sync-link" type="button">Синхронизировать подсказки с записью</button>
+            <p class="lesson-note">Пример звучит синтезированными нотами. Микрофон сравнивает высоту сыгранной ноты с целью.</p>
         </section>
 
         <section id="guideScreen" class="screen guide-screen" aria-labelledby="guideHeading" hidden>

@@ -5,6 +5,8 @@ const SONGS = [
         id: 'kish-kukla-kolduna',
         artist: 'Король и Шут',
         title: 'Кукла колдуна',
+        difficulty: 'intermediate',
+        difficultyLabel: 'Средняя',
         tuningName: 'Стандартный строй',
         notes: ['E', 'A', 'D', 'G', 'B', 'E'],
         note: 'Строй Standard указан для опубликованной табовой версии.',
@@ -14,6 +16,7 @@ const SONGS = [
             section: 'Вступление',
             description: 'Сыграй Dm → Gm → A четыре раза. Подсказки синхронизируются с выбранной аудиозаписью после разметки смен аккордов.',
             chords: ['Dm', 'Gm', 'A', 'Dm', 'Gm', 'A', 'Dm', 'Gm', 'A', 'Dm', 'Gm', 'A'],
+            lessonChords: ['Dm', 'Gm', 'A'],
             chordSourceLabel: 'Аккорды и порядок вступления',
             chordSourceUrl: 'https://akkords.pro/songs/korol-i-shut/kukla-kolduna/'
         }
@@ -22,6 +25,8 @@ const SONGS = [
         id: 'kino-gruppa-krovi',
         artist: 'Кино',
         title: 'Группа крови',
+        difficulty: 'intermediate',
+        difficultyLabel: 'Средняя',
         tuningName: 'Стандартный строй',
         notes: ['E', 'A', 'D', 'G', 'B', 'E'],
         note: 'Строй Standard указан для опубликованной табовой версии.',
@@ -31,6 +36,7 @@ const SONGS = [
             section: 'Куплет · учебный круг',
             description: 'Форма F#m → C#m → F#m → E. Загрузи свою запись, выбери этот фрагмент и отметь смены — подсказки будут идти по времени.',
             chords: ['F#m', 'C#m', 'F#m', 'E', 'F#m', 'C#m', 'F#m', 'E'],
+            lessonChords: ['F#m', 'C#m', 'F#m', 'E'],
             chordSourceLabel: 'Аккорды и разбор песни',
             chordSourceUrl: 'https://akkords.pro/songs/kino/gruppa-krovi/'
         }
@@ -39,6 +45,8 @@ const SONGS = [
         id: 'basta-vypusknoy',
         artist: 'Баста',
         title: 'Выпускной (Медлячок)',
+        difficulty: 'intermediate',
+        difficultyLabel: 'Средняя',
         tuningName: 'Стандартный строй',
         notes: ['E', 'A', 'D', 'G', 'B', 'E'],
         note: 'Стандартный строй явно указан для аранжировки для шестиструнной гитары.',
@@ -48,8 +56,49 @@ const SONGS = [
             section: 'Припев · учебный круг',
             description: 'Аккордовый круг припева: Am → F → G → Em → F → Dm → E → Am. Загрузи свою запись и отметь каждую смену, чтобы синхронизировать подсказки.',
             chords: ['Am', 'F', 'G', 'Em', 'F', 'Dm', 'E', 'Am'],
+            lessonChords: ['Am', 'F', 'G', 'Em', 'F', 'Dm', 'E', 'Am'],
             chordSourceLabel: 'Аккорды и учебный разбор',
             chordSourceUrl: 'https://musicaccord.ru/songs/basta-medlyachok/'
+        }
+    },
+    {
+        id: 'kino-zvezda-po-imeni-solntse',
+        artist: 'Кино',
+        title: 'Звезда по имени Солнце',
+        difficulty: 'beginner',
+        difficultyLabel: 'Начальная',
+        tuningName: 'Стандартный строй',
+        notes: ['E', 'A', 'D', 'G', 'B', 'E'],
+        note: 'Учебная версия использует открытые аккорды в стандартном строе.',
+        sourceLabel: 'Аккорды и разбор для начинающих',
+        sourceUrl: 'https://akkords.pro/songs/kino/zvezda-po-imeni-solnce/',
+        guide: {
+            section: 'Круг аккордов · учебная версия',
+            description: 'Начни с открытого круга Am → C → Dm → G. В уроке можно послушать учебные ноты аккордов и сверить свою ноту через микрофон.',
+            chords: ['Am', 'C', 'Dm', 'G'],
+            lessonChords: ['Am', 'C', 'Dm', 'G'],
+            chordSourceLabel: 'Аккорды для начинающих',
+            chordSourceUrl: 'https://akkords.pro/songs/kino/zvezda-po-imeni-solnce/'
+        }
+    },
+    {
+        id: 'kino-pachka-sigaret',
+        artist: 'Кино',
+        title: 'Пачка сигарет',
+        difficulty: 'beginner',
+        difficultyLabel: 'Начальная',
+        tuningName: 'Стандартный строй',
+        notes: ['E', 'A', 'D', 'G', 'B', 'E'],
+        note: 'Открытый вариант аккордов для начинающих в стандартном строе.',
+        sourceLabel: 'Аккорды без баррэ для новичков',
+        sourceUrl: 'https://musicaccord.ru/songs/kino-pachka-sigaret/',
+        guide: {
+            section: 'Припев · учебный круг',
+            description: 'Играй открытый круг Am → C → D → Em. Урок ведёт по басовым нотам каждого аккорда и даёт сверить высоту звука через микрофон.',
+            chords: ['Am', 'C', 'D', 'Em'],
+            lessonChords: ['Am', 'C', 'D', 'Em'],
+            chordSourceLabel: 'Аккорды без баррэ',
+            chordSourceUrl: 'https://musicaccord.ru/songs/kino-pachka-sigaret/'
         }
     }
 ];
