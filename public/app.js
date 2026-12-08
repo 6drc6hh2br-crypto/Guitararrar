@@ -1,10 +1,13 @@
+Warning: truncated output (original token count: 31065)
+Total output lines: 2386
+
 const tg = window.Telegram?.WebApp;
 
 if (tg) {
     tg.ready();
     tg.expand();
-    tg.setHeaderColor?.('bg_color');
-    tg.setBackgroundColor?.('bg_color');
+    tg.setHeaderColor?.('#121117');
+    tg.setBackgroundColor?.('#121117');
 }
 
 const songList = document.getElementById('songList');
@@ -27,6 +30,7 @@ const openGuideButton = document.getElementById('openGuideButton');
 const openSyncGuideButton = document.getElementById('openSyncGuideButton');
 const guideNav = document.getElementById('guideNav');
 const guideBack = document.getElementById('guideBack');
+const tunerBackButton = document.getElementById('tunerBackButton');
 const guideAudio = document.getElementById('guideAudio');
 const audioFile = document.getElementById('audioFile');
 const audioFileName = document.getElementById('audioFileName');
@@ -103,12 +107,10 @@ const tempoUp = document.getElementById('tempoUp');
 const metronomeToggle = document.getElementById('metronomeToggle');
 const metronomeBeatLabel = document.getElementById('metronomeBeat');
 const songSetupText = document.getElementById('songSetupText');
-const songTuningCheck = document.getElementById('songTuningCheck');
 const tuningCheckProgress = document.getElementById('tuningCheckProgress');
 const tuningCheckMeter = document.querySelector('#tuningCheckMeter i');
-const tuningStringChecklist = document.getElementById('tuningStringChecklist');
 const tuningCheckStatus = document.getElementById('tuningCheckStatus');
-const tuningCheckButton = document.getElementById('tuningCheckButton');
+const songCount = document.getElementById('songCount');
 const referenceAControl = document.getElementById('referenceAControl');
 const referenceASelect = document.getElementById('referenceASelect');
 const lessonTempoSlider = document.getElementById('lessonTempoSlider');
@@ -234,6 +236,7 @@ function renderSongs(query = '') {
     );
     songList.replaceChildren();
     emptyState.hidden = matches.length > 0;
+    songCount.textContent = `${String(matches.length).padStart(2, '0')}\nТРЕКОВ`;
 
     matches.forEach((song, index) => {
         const row = document.createElement('article');
@@ -244,10 +247,7 @@ function renderSongs(query = '') {
         selectButton.type = 'button';
         selectButton.addEventListener('click', () => selectSong(song));
 
-        const artwork = document.createElement('span');
-        artwork.className = `song-art song-art-${index % 3}`;
-        artwork.setAttribute('aria-hidden', 'true');
-        artwork.textContent = song.artist.slice(0, 1);
+        const artwork = createSongArtwork(song, index);
 
         const copy = document.createElement('span');
         copy.className = 'song-copy';
@@ -259,7 +259,7 @@ function renderSongs(query = '') {
         artist.textContent = song.artist;
         const difficulty = document.createElement('span');
         difficulty.className = `song-difficulty song-difficulty-${song.difficulty}`;
-        difficulty.textContent = song.difficultyLabel;
+        difficulty.textContent = `${song.difficultyLabel} · ${song.tempo} BPM`;
         copy.append(title, artist, difficulty);
         selectButton.append(artwork, copy);
 
@@ -302,6 +302,22 @@ function renderSongs(query = '') {
     });
 }
 
+function createSongArtwork(song, index) {
+    const artwork = document.createElement('span');
+    artwork.className = `song-art song-art-${index % 5}`;
+    artwork.setAttribute('aria-hidden', 'true');
+    const art = {
+        'kish-kukla-kolduna': '<circle cx="72" cy="72" r="53" fill="#eb7658"/><path d="M18 146 67 70l22 33 18-21 39 64Z" fill="#1b1721"/><path d="M67 70 87 36l22 46M71 72l-4 30m18-1 7 28" fill="none" stroke="#fff0d6" stroke-width="3"/><circle cx="72" cy="73" r="7" fill="#1b1721"/>',
+        'kino-gruppa-krovi': '<path d="M72 17 87 55l40-13-24 34 31 25-42-2-9 43-17-40-39 17 23-35-32-24 41 2Z" fill="#ed5c50"/><path d="M18 137h108" stroke="#eee6d4" stroke-width="3"/>',
+        'basta-vypusknoy': '<circle cx="108" cy="39" r="22" fill="#f7cb75"/><path d="M0 113q40-36 74 0t74 0v45H0Z" fill="#ed795b"/><path d="M0 133q40-31 74 0t74 0v25H0Z" fill="#302240"/><path d="M72 55v57m-13-2 13-14 13 14" fill="none" stroke="#fff0d6" stroke-width="3"/>',
+        'kino-zvezda-po-imeni-solntse': '<circle cx="72" cy="69" r="37" fill="#f3bb62"/><path d="M12 146 72 69l60 77Z" fill="#d66c4e"/><path d="M72 69v77m-60 0h120" stroke="#fff1d2" stroke-width="3"/>',
+        'kino-pachka-sigaret': '<path d="M27 33h73l20 24v72H27Z" fill="#d9d4c7"/><path d="M27 52h93M27 111h93" stroke="#ec6957" stroke-width="7"/><path d="M108 22v34" stroke="#f8d49a" stroke-width="5"/><path d="M108 19q-9-11 0-17 9 8 0 17Z" fill="#f8d49a"/>'
+    }[song.id] || `<circle cx="72" cy="72" r="48" fill="#d8fa50"/><text x="72" y="91" text-anchor="middle" fill="#17151d" font-size="52" font-family="Georgia">${song.artist.slice(0,1)}</text>`;
+    const title = song.title.replace(/[&<>"']/g, '');
+    artwork.innerHTML = `<svg viewBox="0 0 144 144" role="img" aria-label="Обложка: ${title}"><rect width="144" height="144" fill="var(--cover-ground,#282336)"/>${art}<path d="M0 8h18M126 136h18" stroke="rgba(255,255,255,.75)" stroke-width="2"/></svg>`;
+    return artwork;
+}
+
 function showScreen(screenId) {
     if (screenId === 'guideScreen' && !guideSongData) return;
     if (screenId === 'lessonScreen' && !selectedSongData) return;
@@ -330,6 +346,10 @@ function showScreen(screenId) {
 document.querySelectorAll('.nav-item').forEach(item => {
     item.addEventListener('click', () => {
         if (item.getAttribute('aria-disabled') === 'true') return;
+        if (item.dataset.screen === 'lessonScreen') {
+            if (selectedSongData?.guide) startSongLesson(false, true);
+            return;
+        }
         showScreen(item.dataset.screen);
     });
 });
@@ -381,44 +401,27 @@ function updateSongSetup(song, capo = selectedCapo) {
 }
 
 function renderTuningCheck() {
-    tuningStringChecklist.replaceChildren();
-    if (!selectedSongData) return;
-    for (let index = 0; index < 6; index += 1) {
-        const note = midiToNote(getStringMidi(selectedSongData, index));
-        const item = document.createElement('button');
-        item.className = 'tuning-check-string';
-        item.type = 'button';
-        item.dataset.stringIndex = String(index);
-        item.setAttribute('aria-label', `${6 - index}-я струна, цель ${note}`);
-        item.innerHTML = `<small>${6 - index} СТРУНА</small><strong>${note}</strong><i>—</i>`;
-        item.addEventListener('click', () => {
-            selectedStringIndex = index;
-            autoTuneToggle.checked = false;
-            tuningCheckFrames = 0;
-            updateStringSelection();
-            if (tuningCheckActive) tuningCheckStatus.textContent = `Теперь сыграй ${6 - index}-ю струну ${note}.`;
-        });
-        tuningStringChecklist.append(item);
-    }
     updateTuningCheckUI();
 }
 
 function updateTuningCheckUI() {
     if (!selectedSongData) return;
     const checkedCount = tuningCheckDone.size;
-    tuningCheckProgress.textContent = `${checkedCount} из 6`;
+    tuningCheckProgress.textContent = `${checkedCount} / 6`;
     tuningCheckMeter.style.width = `${(checkedCount / 6) * 100}%`;
-    tuningStringChecklist.querySelectorAll('.tuning-check-string').forEach((item, index) => {
+    [...stringTargets.children].forEach((item, index) => {
         const isDone = tuningCheckDone.has(index);
         const isCurrent = tuningCheckActive && index === selectedStringIndex;
         item.classList.toggle('checked', isDone);
         item.classList.toggle('current', isCurrent);
         item.setAttribute('aria-pressed', String(isCurrent));
-        item.querySelector('i').textContent = isDone ? '✓' : isCurrent ? 'СЕЙЧАС' : '—';
     });
-    tuningCheckButton.textContent = tuningCheckActive
-        ? 'Остановить проверку'
-        : checkedCount === 6 ? 'Проверить заново' : 'Проверить строй по звуку';
+    document.querySelectorAll('.guitar-string, .tuning-peg').forEach(part => {
+        const index = Number(part.dataset.stringIndex);
+        part.classList.toggle('tuned', tuningCheckDone.has(index));
+        part.classList.toggle('checking', tuningCheckActive && index === selectedStringIndex);
+    });
+    if (!tuningCheckActive && checkedCount === 6) tuningCheckStatus.textContent = 'Гитара в строю. Все шесть струн отмечены на грифе.';
 }
 
 async function startTuningCheck() {
@@ -435,11 +438,11 @@ async function startTuningCheck() {
     selectedStringIndex = 0;
     tuningCheckActive = true;
     updateStringSelection();
-    tuningCheckStatus.textContent = `Сыграй только 6-ю струну. Цель: ${midiToNote(getStringMidi(selectedSongData, selectedStringIndex))}. Если нота ниже — подтяни колок; если выше — ослабь.`;
+    tuningCheckStatus.textContent = `Сыграй подсвеченную 6-ю струну · цель ${midiToNote(getStringMidi(selectedSongData, selectedStringIndex))}. Если нота ниже — подтяни колок, если выше — ослабь.`;
     if (!microphoneStream) await startMicrophone();
     if (!microphoneStream) {
         stopTuningCheck(false);
-        tuningCheckStatus.textContent = 'Проверка ждёт микрофон. Разреши доступ и нажми кнопку ещё раз.';
+    tuningCheckStatus.textContent = 'Проверка ждёт микрофон. Разреши доступ и нажми кнопку ещё раз.';
         return;
     }
     micStatus.textContent = 'Проверка строя · сыграй подсвеченную струну отдельно';
@@ -468,7 +471,7 @@ function advanceTuningCheck() {
     selectedStringIndex = [0, 1, 2, 3, 4, 5].find(index => !tuningCheckDone.has(index));
     updateStringSelection();
     const note = midiToNote(getStringMidi(selectedSongData, selectedStringIndex));
-    tuningCheckStatus.textContent = `Верно, ${6 - checkedString}-я струна проверена. Теперь сыграй ${6 - selectedStringIndex}-ю струну · цель ${note}.`;
+    tuningCheckStatus.textContent = `✓ ${6 - checkedString}-я струна в строю. Теперь сыграй ${6 - selectedStringIndex}-ю · цель ${note}.`;
 }
 
 function updateLessonTempoLabel() {
@@ -530,7 +533,6 @@ function selectSong(song) {
     selectedStringIndex = 0;
     selectedCapo = 0;
     tuning.textContent = song.tuningName;
-    songTuningCheck.hidden = false;
     tuningCheckDone = new Set();
     tuningCheckActive = false;
     tuningCheckFrames = 0;
@@ -551,9 +553,10 @@ function selectSong(song) {
     source.hidden = !song.sourceUrl;
     guideSongData = song.guide ? song : null;
     openGuideButton.disabled = !guideSongData;
-    openGuideButton.textContent = guideSongData ? 'Начать live-урок по записи' : 'Урок скоро появится';
-    openSyncGuideButton.textContent = guideSongData ? 'Разучить аккорды без записи' : 'Урок скоро появится';
+    openGuideButton.textContent = guideSongData ? 'Играть эту песню' : 'Урок скоро появится';
+    openSyncGuideButton.textContent = guideSongData ? 'Разбор записи' : 'Урок скоро появится';
     openSyncGuideButton.disabled = !guideSongData;
+    openSyncGuideButton.hidden = true;
     guideNav.setAttribute('aria-disabled', String(!guideSongData));
     autoTuneToggle.checked = true;
     renderStringTargets();
@@ -1029,12 +1032,12 @@ function updateLessonStringProgress(step) {
     });
 }
 
-function startSongLesson(preserveSection = false) {
+function startSongLesson(preserveSection = false, launchLive = false) {
     if (!selectedSongData?.guide) return;
     if (livePracticeActive) stopLivePractice();
     const previousSection = preserveSection ? lessonSectionSelect.value : '0';
     lessonSongTitle.textContent = `${selectedSongData.artist} — ${selectedSongData.title}`;
-    lessonMode = document.querySelector('.lesson-mode.active')?.dataset.mode || 'fragment';
+    lessonMode = document.querySelector('.lesson-mode.active')?.dataset.mode || 'note';
     lessonSectionSelect.replaceChildren();
     (selectedSongData.guide.sections || [{ name: selectedSongData.guide.section, chords: selectedSongData.guide.lessonChords }]).forEach((part, index) => {
         const sectionOption = document.createElement('option');
@@ -1051,6 +1054,10 @@ function startSongLesson(preserveSection = false) {
     stopLessonTrack();
     renderLessonStep();
     showScreen('lessonScreen');
+    if (launchLive) {
+        startLivePractice();
+        if (!microphoneStream) startMicrophone();
+    }
 }
 
 function advanceLesson() {
@@ -1174,93 +1181,7 @@ async function togglePerformanceRecording() {
             playPerformanceButton.disabled = false;
             recordPerformanceButton.textContent = '● Записать ещё';
             recordPerformanceButton.classList.remove('recording');
-            performanceStatus.textContent = `Готово · ${Math.max(1, Math.round(performanceAudio.duration || 0))} сек · хранится только на устройстве`;
-        });
-        performanceRecorder.start(250);
-        recordPerformanceButton.textContent = '■ Остановить запись';
-        recordPerformanceButton.classList.add('recording');
-        playPerformanceButton.disabled = true;
-        performanceStatus.textContent = 'Записываю микрофон. Сопровождение и пример остановлены.';
-    } catch (error) {
-        performanceStatus.textContent = error.message || 'Не удалось начать запись.';
-    }
-}
-
-async function togglePerformancePlayback() {
-    if (!performanceAudio.src) return;
-    if (performanceAudio.paused) {
-        if (livePracticeActive) stopLivePractice();
-        stopLessonTrack();
-        stopTargetNote();
-        try { await performanceAudio.play(); }
-        catch { performanceStatus.textContent = 'Нажми воспроизведение на аудиоплеере.'; }
-    } else {
-        performanceAudio.pause();
-    }
-}
-
-async function scheduleLessonTone(midi, startTime, duration = 0.3, stringIndex = null, pitchRatio = 1, velocity = 1) {
-    const context = await getReferenceAudioContext();
-    if (stringIndex !== null && guitarSampleKeys[stringIndex]) {
-        const buffer = await loadGuitarSample(stringIndex, context);
-        const player = context.createBufferSource();
-        const gain = context.createGain();
-        player.buffer = buffer;
-        player.playbackRate.setValueAtTime(2 ** ((midi - STANDARD_OPEN_STRING_MIDI[stringIndex]) / 12) * pitchRatio, startTime);
-        const noteDuration = Math.min(duration, buffer.duration);
-        gain.gain.setValueAtTime(0.0001, startTime);
-        gain.gain.linearRampToValueAtTime(0.72 * velocity, startTime + 0.006);
-        gain.gain.setTargetAtTime(0.0001, startTime + Math.min(0.18, noteDuration * 0.25), Math.max(0.22, noteDuration * 0.42));
-        player.connect(gain).connect(context.destination);
-        player.start(startTime);
-        player.stop(startTime + noteDuration + 0.02);
-        return player;
-    }
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    const frequency = midiToFrequency(midi);
-    oscillator.type = 'triangle';
-    oscillator.frequency.setValueAtTime(frequency, startTime);
-    gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.exponentialRampToValueAtTime(0.13, startTime + 0.018);
-    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start(startTime);
-    oscillator.stop(startTime + duration + 0.02);
-    return oscillator;
-}
-
-async function playTargetNote() {
-    if (performanceRecorder?.state === 'recording') {
-        lessonStatus.textContent = 'Сначала останови запись, потом включай пример.';
-        return;
-    }
-    if (livePracticeActive) stopLivePractice();
-    stopTargetNote();
-    stopLessonTrack();
-    performanceAudio.pause();
-    const step = lessonSteps[lessonStepIndex];
-    if (!step || step.mode === 'fragment') return;
-    updateLessonFlow('listen');
-    try {
-        const context = await getReferenceAudioContext();
-        const sample = await loadGuitarSample(step.stringIndex, context);
-        const noteDuration = Math.min(1.5, sample.duration);
-        lockMicrophoneForPlayback('target-note', (noteDuration + 0.05) * 1000, 'Слушай пример ноты — он не засчитывается как сыгранная струна.');
-        targetPlaybackNode = await scheduleLessonTone(step.midi, context.currentTime + 0.05, noteDuration, step.stringIndex, step.pitchRatio);
-        targetPlaybackTimer = window.setTimeout(() => {
-            targetPlaybackTimer = null;
-            targetPlaybackNode = null;
-            unlockMicrophoneAfterPlayback('target-note', 350);
-        }, noteDuration * 1000);
-    } catch (error) {
-        lessonStatus.textContent = error.message || 'Не удалось воспроизвести ноту.';
-    }
-}
-
-function stopTargetNote() {
-    if (targetPlaybackTimer !== null) {
+            perform…1065 tokens truncated…f (targetPlaybackTimer !== null) {
         window.clearTimeout(targetPlaybackTimer);
         targetPlaybackTimer = null;
     }
@@ -1837,8 +1758,9 @@ function markNextChord() {
     guideStatus.textContent = `Отмечено ${calibrationIndex + 1} из ${chords.length} аккордов · сейчас ${chord}`;
 }
 
-openGuideButton.addEventListener('click', openSongGuide);
+openGuideButton.addEventListener('click', () => startSongLesson(false, true));
 openSyncGuideButton.addEventListener('click', () => startSongLesson());
+tunerBackButton.addEventListener('click', () => showScreen('songsScreen'));
 document.getElementById('lessonBack').addEventListener('click', () => {
     lessonActive = false;
     showScreen('tunerScreen');
@@ -2274,8 +2196,6 @@ referenceASelect.addEventListener('change', () => {
         renderLessonStep();
     }
 });
-tuningCheckButton.addEventListener('click', startTuningCheck);
-
 async function startMicrophone() {
     if (!navigator.mediaDevices?.getUserMedia) {
         micStatus.textContent = 'Для микрофона открой Mini App через HTTPS.';
@@ -2301,7 +2221,7 @@ async function startMicrophone() {
         sampleBuffer = new Float32Array(analyser.fftSize);
         audioContext.createMediaStreamSource(microphoneStream).connect(analyser);
         analysisTimer = window.setInterval(analyzeMicrophone, 90);
-        micToggle.textContent = 'Выключить микрофон';
+        micToggle.textContent = tuningCheckActive ? 'Остановить настройку' : 'Выключить микрофон';
         lessonMicToggle.textContent = 'Выключить микрофон';
         guideMicToggle.textContent = 'Выключить микрофон';
         micStatus.textContent = 'Микрофон включён · сыграй любую струну';
@@ -2357,6 +2277,7 @@ function stopMicrophone() {
 
 micToggle.addEventListener('click', () => {
     if (microphoneStream) stopMicrophone();
+    else if (selectedSongData) startTuningCheck();
     else startMicrophone();
 });
 lessonMicToggle.addEventListener('click', () => {
