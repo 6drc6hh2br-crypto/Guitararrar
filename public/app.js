@@ -753,6 +753,14 @@ async function togglePerformanceRecording() {
         .find(type => MediaRecorder.isTypeSupported?.(type));
     try {
         performanceChunks = [];
+        if (performanceRecordingUrl) {
+            URL.revokeObjectURL(performanceRecordingUrl);
+            performanceRecordingUrl = '';
+        }
+        performanceAudio.pause();
+        performanceAudio.removeAttribute('src');
+        performanceAudio.load();
+        performanceAudio.hidden = true;
         performanceRecorder = mimeType ? new MediaRecorder(microphoneStream, { mimeType }) : new MediaRecorder(microphoneStream);
         performanceRecorder.addEventListener('dataavailable', event => {
             if (event.data?.size) performanceChunks.push(event.data);
