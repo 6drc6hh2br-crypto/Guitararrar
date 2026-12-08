@@ -1206,7 +1206,14 @@ async function togglePerformancePlayback() {
 async function scheduleLessonTone(midi, startTime, duration = 0.3, stringIndex = null, pitchRatio = 1, velocity = 1) {
     const context = await getReferenceAudioContext();
     if (stringIndex !== null && guitarSampleKeys[stringIndex]) {
-        const buffer = await loadGuitarSample(stringIndex, context);
+        let buffer;
+        try {
+            buffer = await loadGuitarSample(stringIndex, context);
+        } catch (error) {
+            console.warn('Guitar sample unavailable, using synthesized fallback.', error);
+            buffer = null;
+        }
+        if (!buffer) return scheduleLessonTone(midi, startTime, duration, null, pitchRatio, velocity);
         const player = context.createBufferSource();
         const gain = context.createGain();
         player.buffer = buffer;
@@ -1249,17 +1256,20 @@ async function playTargetNote() {
     updateLessonFlow('listen');
     try {
         const context = await getReferenceAudioContext();
-        const sample = await loadGuitarSample(step.stringIndex, context);
-        const noteDuration = Math.min(1.5, sample.duration);
+        let sample = null;
+        try { sample = await loadGuitarSample(step.stringIndex, context); } catch (error) {
+            console.warn('Target sample unavailable, using synthesized fallback.', error);
+        }
+        const noteDuration = Math.min(1.5, sample?.duration || 1.1);
         lockMicrophoneForPlayback('target-note', (noteDuration + 0.05) * 1000, 'Слушай пример ноты — он не засчитывается как сыгранная струна.');
-        targetPlaybackNode = await scheduleLessonTone(step.midi, context.currentTime + 0.05, noteDuration, step.stringIndex, step.pitchRatio);
+        targetPlaybackNode = await scheduleLessonTone(step.midi, context.currentTime + 0.05, noteDuration, sample ? step.stringIndex : null, step.pitchRatio);
         targetPlaybackTimer = window.setTimeout(() => {
             targetPlaybackTimer = null;
             targetPlaybackNode = null;
             unlockMicrophoneAfterPlayback('target-note', 350);
         }, noteDuration * 1000);
     } catch (error) {
-        lessonStatus.textContent = error.message || 'Не удалось воспроизвести ноту.';
+        lessonStatus.textContent = `Звук не запустился: ${error.message || 'браузер заблокировал аудио'}. Нажми кнопку ещё раз.`;
     }
 }
 
@@ -1432,6 +1442,7 @@ function startLivePractice() {
         : 'Live-ритм запущен. Включи микрофон, чтобы приложение подтверждало ноты автоматически.';
     updateLessonFlow(microphoneStream ? 'play' : 'listen');
     updateLivePracticeBeat();
+    playMetronomeTick(true);
     livePracticeInterval = window.setInterval(updateLivePracticeBeat, eighthDuration);
 }
 
@@ -1506,7 +1517,12 @@ async function playLessonTrack() {
             beatCursor += chordBeats;
         });
         if (!events.length) throw new Error('В этой части есть аккорд без схемы аппликатуры.');
-        await Promise.all([...new Set(events.map(event => event.stringIndex))].map(index => loadGuitarSample(index, context)));
+        await Promise.all([...new Set(events.map(event => event.stringIndex))].map(index =>
+            loadGuitarSample(index, context).catch(error => {
+                console.warn(`Sample ${guitarSampleKeys[index]} unavailable; this part will use synth fallback.`, error);
+                return null;
+            })
+        ));
         const countInBeats = 2;
         const countInDuration = countInBeats * beatDuration;
         const countInStart = context.currentTime + 0.08;
