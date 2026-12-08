@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 31054)
-Total output lines: 2386
-
 const tg = window.Telegram?.WebApp;
 
 if (tg) {
@@ -1181,7 +1178,93 @@ async function togglePerformanceRecording() {
             playPerformanceButton.disabled = false;
             recordPerformanceButton.textContent = '● Записать ещё';
             recordPerformanceButton.classList.remove('recording');
-            performanceStatus.textContent = `Готово · ${…1054 tokens truncated…f (targetPlaybackTimer !== null) {
+            performanceStatus.textContent = `Готово · ${Math.max(1, Math.round(performanceAudio.duration || 0))} сек · хранится только на устройстве`;
+        });
+        performanceRecorder.start(250);
+        recordPerformanceButton.textContent = '■ Остановить запись';
+        recordPerformanceButton.classList.add('recording');
+        playPerformanceButton.disabled = true;
+        performanceStatus.textContent = 'Записываю микрофон. Сопровождение и пример остановлены.';
+    } catch (error) {
+        performanceStatus.textContent = error.message || 'Не удалось начать запись.';
+    }
+}
+
+async function togglePerformancePlayback() {
+    if (!performanceAudio.src) return;
+    if (performanceAudio.paused) {
+        if (livePracticeActive) stopLivePractice();
+        stopLessonTrack();
+        stopTargetNote();
+        try { await performanceAudio.play(); }
+        catch { performanceStatus.textContent = 'Нажми воспроизведение на аудиоплеере.'; }
+    } else {
+        performanceAudio.pause();
+    }
+}
+
+async function scheduleLessonTone(midi, startTime, duration = 0.3, stringIndex = null, pitchRatio = 1, velocity = 1) {
+    const context = await getReferenceAudioContext();
+    if (stringIndex !== null && guitarSampleKeys[stringIndex]) {
+        const buffer = await loadGuitarSample(stringIndex, context);
+        const player = context.createBufferSource();
+        const gain = context.createGain();
+        player.buffer = buffer;
+        player.playbackRate.setValueAtTime(2 ** ((midi - STANDARD_OPEN_STRING_MIDI[stringIndex]) / 12) * pitchRatio, startTime);
+        const noteDuration = Math.min(duration, buffer.duration);
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.linearRampToValueAtTime(0.72 * velocity, startTime + 0.006);
+        gain.gain.setTargetAtTime(0.0001, startTime + Math.min(0.18, noteDuration * 0.25), Math.max(0.22, noteDuration * 0.42));
+        player.connect(gain).connect(context.destination);
+        player.start(startTime);
+        player.stop(startTime + noteDuration + 0.02);
+        return player;
+    }
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const frequency = midiToFrequency(midi);
+    oscillator.type = 'triangle';
+    oscillator.frequency.setValueAtTime(frequency, startTime);
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.13, startTime + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration + 0.02);
+    return oscillator;
+}
+
+async function playTargetNote() {
+    if (performanceRecorder?.state === 'recording') {
+        lessonStatus.textContent = 'Сначала останови запись, потом включай пример.';
+        return;
+    }
+    if (livePracticeActive) stopLivePractice();
+    stopTargetNote();
+    stopLessonTrack();
+    performanceAudio.pause();
+    const step = lessonSteps[lessonStepIndex];
+    if (!step || step.mode === 'fragment') return;
+    updateLessonFlow('listen');
+    try {
+        const context = await getReferenceAudioContext();
+        const sample = await loadGuitarSample(step.stringIndex, context);
+        const noteDuration = Math.min(1.5, sample.duration);
+        lockMicrophoneForPlayback('target-note', (noteDuration + 0.05) * 1000, 'Слушай пример ноты — он не засчитывается как сыгранная струна.');
+        targetPlaybackNode = await scheduleLessonTone(step.midi, context.currentTime + 0.05, noteDuration, step.stringIndex, step.pitchRatio);
+        targetPlaybackTimer = window.setTimeout(() => {
+            targetPlaybackTimer = null;
+            targetPlaybackNode = null;
+            unlockMicrophoneAfterPlayback('target-note', 350);
+        }, noteDuration * 1000);
+    } catch (error) {
+        lessonStatus.textContent = error.message || 'Не удалось воспроизвести ноту.';
+    }
+}
+
+function stopTargetNote() {
+    if (targetPlaybackTimer !== null) {
         window.clearTimeout(targetPlaybackTimer);
         targetPlaybackTimer = null;
     }
@@ -2300,4 +2383,3 @@ document.getElementById('closeMusicPlayer').addEventListener('click', () => {
     document.getElementById('musicPlayerFrame').src = 'about:blank';
     document.getElementById('musicPlayerPanel').hidden = true;
 });
-
