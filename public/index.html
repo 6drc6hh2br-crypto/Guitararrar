@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#1c1c1e">
+    <title>GuitarRU</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+    <main class="app-shell">
+        <section id="songsScreen" class="screen songs-screen" aria-labelledby="songsHeading">
+            <header class="page-heading">
+                <div class="brand-mark" aria-hidden="true">G<span>R</span></div>
+                <h1 id="songsHeading">Песни</h1>
+            </header>
+
+            <label class="search-box">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
+                <input type="search" id="search" placeholder="Поиск исполнителей или песен" autocomplete="off">
+            </label>
+
+            <div class="list-caption">ПОПУЛЯРНЫЕ ПЕСНИ</div>
+            <section id="songList" class="song-list" aria-live="polite"></section>
+            <p id="emptyState" class="empty-state" hidden>Ничего не найдено</p>
+        </section>
+
+        <section id="tunerScreen" class="screen tuner-screen" aria-labelledby="tunerTitle" hidden>
+            <header class="tuner-header">
+                <div class="brand-lockup"><span class="brand-mark" aria-hidden="true">G<span>R</span></span><span class="brand-name">GuitarRU</span></div>
+                <label class="auto-control" for="autoTuneToggle">
+                    <span>АВТОМАТ.</span>
+                    <input id="autoTuneToggle" type="checkbox" checked>
+                    <span class="switch" aria-hidden="true"></span>
+                </label>
+            </header>
+
+            <button id="instrumentSelect" class="instrument-select" type="button">
+                <span>Гитара 6 струн <span class="chevron">›</span></span>
+                <small id="tuning">Стандартный строй</small>
+            </button>
+
+            <div class="tuning-display" aria-label="Индикатор высоты ноты">
+                <div class="note-sign note-flat">♭</div>
+                <div class="note-sign note-sharp">♯</div>
+                <div id="meterNeedle" class="meter-needle" data-in-tune="false" aria-hidden="true"><span></span></div>
+            </div>
+
+            <p id="micStatus" class="mic-status">Нажми «Включить микрофон» и сыграй любую струну</p>
+
+            <section class="guitar-guide" aria-label="Схема струн и колков гитары">
+                <svg class="headstock-art" viewBox="0 0 360 570" role="img" aria-labelledby="headstockTitle headstockDescription">
+                    <title id="headstockTitle">Шестиструнная гитара</title>
+                    <desc id="headstockDescription">Схема грифа с шестью струнами и колками. Нажми на ноту у струны, чтобы выбрать её для настройки.</desc>
+                    <defs>
+                        <linearGradient id="wood" x1="0" x2="1" y1="0" y2="1">
+                            <stop offset="0" stop-color="#6c321e"></stop>
+                            <stop offset=".42" stop-color="#a85b32"></stop>
+                            <stop offset=".7" stop-color="#78391f"></stop>
+                            <stop offset="1" stop-color="#4f281d"></stop>
+                        </linearGradient>
+                        <linearGradient id="metal" x1="0" x2="1">
+                            <stop offset="0" stop-color="#667079"></stop>
+                            <stop offset=".45" stop-color="#f3f5f7"></stop>
+                            <stop offset=".7" stop-color="#abb3ba"></stop>
+                            <stop offset="1" stop-color="#4a5058"></stop>
+                        </linearGradient>
+                        <pattern id="woodgrain" width="20" height="36" patternUnits="userSpaceOnUse">
+                            <path d="M4 0c5 10-4 18 2 36M14 0c-4 12 5 22 1 36" fill="none" stroke="#e9a16d" stroke-opacity=".12" stroke-width="1"></path>
+                        </pattern>
+                        <radialGradient id="pearl">
+                            <stop offset="0" stop-color="#fff"></stop>
+                            <stop offset=".38" stop-color="#d9dde0"></stop>
+                            <stop offset=".72" stop-color="#929ba2"></stop>
+                            <stop offset="1" stop-color="#f5f6f7"></stop>
+                        </radialGradient>
+                    </defs>
+                    <path d="M119 570V475c0-34-16-56-32-82-14-23-23-51-23-82V112c0-19 9-30 27-35 22-6 33-19 47-37 12-15 24-23 42-23s30 8 42 23c14 18 25 31 47 37 18 5 27 16 27 35v199c0 31-9 59-23 82-16 26-32 48-32 82v95z" fill="url(#wood)" stroke="#e4d3bd" stroke-width="5"></path>
+                    <path d="M119 570V475c0-34-16-56-32-82-14-23-23-51-23-82V112c0-19 9-30 27-35 22-6 33-19 47-37 12-15 24-23 42-23s30 8 42 23c14 18 25 31 47 37 18 5 27 16 27 35v199c0 31-9 59-23 82-16 26-32 48-32 82v95z" fill="url(#woodgrain)" stroke="#542a1c" stroke-width="1.5"></path>
+                    <path d="M125 570V477c0-40-26-63-39-98-8-21-12-43-12-68V116c0-15 6-24 21-28 25-7 39-22 54-41 10-13 20-20 31-20s21 7 31 20c15 19 29 34 54 41 15 4 21 13 21 28v195c0 25-4 47-12 68-13 35-39 58-39 98v93" fill="none" stroke="#d7bba3" stroke-width="2"></path>
+                    <g class="guitar-string" data-string-index="0"><path d="M173 276C168 335 153 394 145 570" stroke="#292a2d" stroke-width="3"></path><path d="M173 276C168 335 153 394 145 570" stroke="#f3e7d9" stroke-width="1.1"></path></g>
+                    <g class="guitar-string" data-string-index="1"><path d="M159 194C158 295 158 390 159 570" stroke="#292a2d" stroke-width="3"></path><path d="M159 194C158 295 158 390 159 570" stroke="#f3e7d9" stroke-width="1.1"></path></g>
+                    <g class="guitar-string" data-string-index="2"><path d="M145 112C148 230 166 355 173 570" stroke="#292a2d" stroke-width="3"></path><path d="M145 112C148 230 166 355 173 570" stroke="#f3e7d9" stroke-width="1.1"></path></g>
+                    <g class="guitar-string" data-string-index="3"><path d="M215 112C212 230 194 355 187 570" stroke="#292a2d" stroke-width="3"></path><path d="M215 112C212 230 194 355 187 570" stroke="#f3e7d9" stroke-width="1.1"></path></g>
+                    <g class="guitar-string" data-string-index="4"><path d="M201 194C202 295 202 390 201 570" stroke="#292a2d" stroke-width="3"></path><path d="M201 194C202 295 202 390 201 570" stroke="#f3e7d9" stroke-width="1.1"></path></g>
+                    <g class="guitar-string" data-string-index="5"><path d="M187 276C192 335 207 394 215 570" stroke="#292a2d" stroke-width="3"></path><path d="M187 276C192 335 207 394 215 570" stroke="#f3e7d9" stroke-width="1.1"></path></g>
+                    <rect x="133" y="458" width="94" height="12" rx="3" fill="#eee5da" stroke="#543421" stroke-width="2"></rect>
+                    <ellipse cx="180" cy="335" rx="29" ry="40" fill="#33231e" stroke="#b9957b" stroke-width="2"></ellipse>
+                    <circle cx="180" cy="351" r="4" fill="#d5c7b9"></circle>
+                    <g class="tuning-peg" data-string-index="2"><path class="peg-wing" d="M145 96h-37l-23-9-13 9v32l13 9 23-9h37z"></path><path class="peg-post" d="M145 112 106 101"></path><circle class="peg-ring" cx="145" cy="112" r="13"></circle><circle class="peg-screw" cx="145" cy="112" r="8"></circle><path class="peg-slot" d="M141 112h8"></path></g>
+                    <g class="tuning-peg" data-string-index="1"><path class="peg-wing" d="M159 178h-46l-22-9-13 9v32l13 9 22-9h46z"></path><path class="peg-post" d="M159 194 111 183"></path><circle class="peg-ring" cx="159" cy="194" r="13"></circle><circle class="peg-screw" cx="159" cy="194" r="8"></circle><path class="peg-slot" d="M155 194h8"></path></g>
+                    <g class="tuning-peg" data-string-index="0"><path class="peg-wing" d="M173 260h-58l-22-9-13 9v32l13 9 22-9h58z"></path><path class="peg-post" d="M173 276 115 265"></path><circle class="peg-ring" cx="173" cy="276" r="13"></circle><circle class="peg-screw" cx="173" cy="276" r="8"></circle><path class="peg-slot" d="M169 276h8"></path></g>
+                    <g class="tuning-peg" data-string-index="3"><path class="peg-wing" d="M215 96h37l23-9 13 9v32l-13 9-23-9h-37z"></path><path class="peg-post" d="M215 112 254 101"></path><circle class="peg-ring" cx="215" cy="112" r="13"></circle><circle class="peg-screw" cx="215" cy="112" r="8"></circle><path class="peg-slot" d="M211 112h8"></path></g>
+                    <g class="tuning-peg" data-string-index="4"><path class="peg-wing" d="M201 178h46l22-9 13 9v32l-13 9-22-9h-46z"></path><path class="peg-post" d="M201 194 249 183"></path><circle class="peg-ring" cx="201" cy="194" r="13"></circle><circle class="peg-screw" cx="201" cy="194" r="8"></circle><path class="peg-slot" d="M197 194h8"></path></g>
+                    <g class="tuning-peg" data-string-index="5"><path class="peg-wing" d="M187 260h58l22-9 13 9v32l-13 9-22-9h-58z"></path><path class="peg-post" d="M187 276 245 265"></path><circle class="peg-ring" cx="187" cy="276" r="13"></circle><circle class="peg-screw" cx="187" cy="276" r="8"></circle><path class="peg-slot" d="M183 276h8"></path></g>
+                </svg>
+                <div id="stringTargets" class="string-targets" aria-label="Выбери струну"></div>
+            </section>
+
+            <div class="tuner-readout" aria-live="polite">
+                <strong id="detectedNote">—</strong>
+                <span id="centsReading">Ожидаю звук</span>
+            </div>
+            <p id="targetNote" class="target-note">Выбери песню или настрой любую струну</p>
+            <button id="micToggle" class="mic-toggle" type="button">Включить микрофон</button>
+            <button id="openGuideButton" class="open-guide-button" type="button" disabled>Разбор песни</button>
+
+            <details class="tuning-details">
+                <summary id="selectedSong">Как настроить струну?</summary>
+                <p id="tuningNote">Выбери ноту у нужной струны на схеме. Индикатор покажет, натянуть струну или ослабить.</p>
+                <a id="source" class="source" target="_blank" rel="noopener noreferrer" hidden>Источник строя</a>
+            </details>
+        </section>
+
+        <section id="guideScreen" class="screen guide-screen" aria-labelledby="guideHeading" hidden>
+            <header class="guide-header">
+                <button id="guideBack" class="back-button" type="button" aria-label="Назад к песне">‹</button>
+                <div><h1 id="guideHeading">Разбор песни</h1><p id="guideSongTitle" class="guide-song-title"></p></div>
+            </header>
+
+            <div class="guide-section-card">
+                <span class="guide-eyebrow">ФРАГМЕНТ</span>
+                <h2 id="guideSectionTitle">Вступление</h2>
+                <p id="guideDescription"></p>
+                <a id="guideSource" class="source" target="_blank" rel="noopener noreferrer">Аккорды и порядок</a>
+            </div>
+
+            <label class="audio-picker" for="audioFile">
+                <span class="audio-picker-icon">♫</span>
+                <span><strong>Выбрать аудиофайл</strong><small id="audioFileName">Выбери запись песни на устройстве</small></span>
+                <span class="tool-arrow">›</span>
+            </label>
+            <input id="audioFile" class="visually-hidden" type="file" accept="audio/*">
+
+            <audio id="guideAudio" class="guide-audio" controls preload="metadata"></audio>
+            <p id="guideStatus" class="guide-status">Загрузи аудиофайл, чтобы начать синхронизацию.</p>
+
+            <div class="chord-now-card">
+                <div class="chord-copy">
+                    <span class="guide-eyebrow">ИГРАЙ СЕЙЧАС</span>
+                    <strong id="currentChord" class="current-chord">Dm</strong>
+                    <span id="nextChord" class="next-chord">Следом: Gm</span>
+                </div>
+                <div id="chordDiagram" class="chord-diagram" aria-label="Аппликатура аккорда"></div>
+            </div>
+
+            <div id="chordSequence" class="chord-sequence" aria-label="Последовательность аккордов"></div>
+            <div class="sync-controls">
+                <button id="calibrateButton" class="calibrate-button" type="button" disabled>Начать разметку</button>
+                <button id="markChordButton" class="mark-chord-button" type="button" disabled>Следующий аккорд</button>
+            </div>
+            <p class="sync-help">Слушай запись и нажимай «Следующий аккорд» в момент смены. Временные метки сохранятся на этом устройстве для выбранного файла.</p>
+        </section>
+
+        <section id="toolsScreen" class="screen tools-screen" aria-labelledby="toolsHeading" hidden>
+            <header class="page-heading"><h1 id="toolsHeading">Инструменты</h1></header>
+            <article class="tool-card"><span class="tool-icon">♩</span><div><h2>Хроматический тюнер</h2><p>Настрой любую ноту, даже в необычном строе.</p></div><span class="tool-arrow">›</span></article>
+            <article class="tool-card"><span class="tool-icon purple">♬</span><div><h2>Строй гитары</h2><p>Стандартный строй · E A D G B E</p></div><span class="tool-arrow">›</span></article>
+        </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Основная навигация">
+        <button class="nav-item active" type="button" data-screen="songsScreen" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg><span>Песни</span>
+        </button>
+        <button class="nav-item" type="button" data-screen="tunerScreen">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 2v3M4.5 5.5l2 2M19.5 5.5l-2 2M12 13l4-3M12 21v1"></path></svg><span>Настройка</span>
+        </button>
+        <button id="guideNav" class="nav-item" type="button" data-screen="guideScreen" aria-disabled="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5c2.6-.8 5-.5 8 1.5 3-2 5.4-2.3 8-1.5v13c-2.6-.8-5-.5-8 1.5-3-2-5.4-2.3-8-1.5z"></path><path d="M12 7v13"></path></svg><span>Разбор</span>
+        </button>
+        <button class="nav-item" type="button" data-screen="toolsScreen">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="M8 8v8M12 7v10M16 9v6"></path></svg><span>Инструменты</span>
+        </button>
+    </nav>
+
+    <script src="songs.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
+
