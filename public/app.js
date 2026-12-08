@@ -84,6 +84,7 @@ const lessonTargetPosition = document.getElementById('lessonTargetPosition');
 const lessonDetectedNote = document.getElementById('lessonDetectedNote');
 const lessonCentsReading = document.getElementById('lessonCentsReading');
 const lessonMeterNeedle = document.getElementById('lessonMeterNeedle');
+const lessonFrequencyLine = document.getElementById('lessonFrequencyLine');
 const lessonPitchReadout = document.querySelector('.lesson-pitch-readout');
 const lessonChordName = document.getElementById('lessonChordName');
 const lessonNextChordPreview = document.getElementById('lessonNextChordPreview');
@@ -936,6 +937,8 @@ function buildLessonSteps(song) {
 
 function renderLessonStep() {
     lessonStatus.classList.remove('correct');
+    lessonFrequencyLine?.setAttribute('data-state', 'waiting');
+    lessonFrequencyLine?.style.setProperty('--frequency-position', '50%');
     const step = lessonSteps[lessonStepIndex];
     if (!step) {
         updateLessonFlow('done');
@@ -1561,6 +1564,7 @@ function handleLessonPitch(cents, detectedMidi) {
             drawChord(lessonSteps[lessonStepIndex].chord, document.getElementById('lessonChordDiagram'), lessonSteps[lessonStepIndex].stringIndex, true);
             updateLessonStringProgress(lessonSteps[lessonStepIndex]);
             lessonStatus.classList.add('correct');
+            lessonFrequencyLine?.setAttribute('data-state', 'correct');
             lessonNextButton.disabled = false;
             const nextStep = lessonSteps[lessonStepIndex + 1];
             lessonNextButton.textContent = !nextStep
@@ -1581,6 +1585,7 @@ function handleLessonPitch(cents, detectedMidi) {
         lessonCorrectFrames = 0;
         updateLessonFlow('check');
         lessonStatus.classList.remove('correct');
+        lessonFrequencyLine?.setAttribute('data-state', 'wrong');
         lessonStatus.textContent = `Слышу ${midiToNote(detectedMidi)} — нужна ${midiToNote(lessonSteps[lessonStepIndex].midi)}.`;
     }
 }
@@ -2213,6 +2218,7 @@ function analyzeMicrophone() {
             : 'Жду звук струны';
         meterNeedle.style.left = '50%';
         lessonMeterNeedle.style.left = '50%';
+        lessonFrequencyLine?.setAttribute('data-state', 'waiting');
         if (tuningCheckActive) {
             tuningCheckFrames = 0;
             tuningCheckStatus.textContent = `Жду ${6 - selectedStringIndex}-ю струну · ${midiToNote(getStringMidi(selectedSongData, selectedStringIndex))}. Сыграй только её.`;
@@ -2266,6 +2272,10 @@ function analyzeMicrophone() {
         ? 'Попал в ноту'
         : targetCents < 0 ? `Ниже на ${Math.round(Math.abs(targetCents))} центов` : `Выше на ${Math.round(targetCents)} центов`;
     lessonMeterNeedle.style.left = `${50 + Math.max(-48, Math.min(48, targetCents))}%`;
+    if (lessonFrequencyLine) {
+        lessonFrequencyLine.style.setProperty('--frequency-position', `${50 + Math.max(-49, Math.min(49, targetCents))}%`);
+        lessonFrequencyLine.setAttribute('data-state', Math.abs(targetCents) <= 30 ? 'near' : 'wrong');
+    }
     meterNeedle.dataset.inTune = String(Math.abs(targetCents) <= (lessonStep ? 30 : 5));
     if (tuningCheckActive) {
         const note = midiToNote(getStringMidi(selectedSongData, selectedStringIndex));
