@@ -70,6 +70,12 @@ const tempoUp = document.getElementById('tempoUp');
 const metronomeToggle = document.getElementById('metronomeToggle');
 const metronomeBeatLabel = document.getElementById('metronomeBeat');
 const songSetupText = document.getElementById('songSetupText');
+const songTuningCheck = document.getElementById('songTuningCheck');
+const tuningCheckProgress = document.getElementById('tuningCheckProgress');
+const tuningCheckMeter = document.querySelector('#tuningCheckMeter i');
+const tuningStringChecklist = document.getElementById('tuningStringChecklist');
+const tuningCheckStatus = document.getElementById('tuningCheckStatus');
+const tuningCheckButton = document.getElementById('tuningCheckButton');
 const referenceAControl = document.getElementById('referenceAControl');
 const referenceASelect = document.getElementById('referenceASelect');
 const lessonTempoSlider = document.getElementById('lessonTempoSlider');
@@ -92,6 +98,10 @@ let selectedSongData = null;
 let selectedDifficulty = 'all';
 let selectedStringIndex = 0;
 let selectedCapo = 0;
+let tuningCheckActive = false;
+let tuningCheckFrames = 0;
+let tuningCheckDone = new Set();
+let tuningCheckAutoTuneBefore = true;
 let audioContext = null;
 let referenceAudioContext = null;
 let microphoneStream = null;
@@ -258,6 +268,7 @@ function showScreen(screenId) {
         if (livePracticeActive) stopLivePractice();
         if (lessonPlaybackNodes.length) stopLessonTrack();
     }
+    if (screenId !== 'tunerScreen' && tuningCheckActive) stopTuningCheck(false);
     document.querySelectorAll('.screen').forEach(screen => {
         screen.hidden = screen.id !== screenId;
     });
@@ -323,6 +334,97 @@ function updateSongSetup(song, capo = selectedCapo) {
     songSetupText.textContent = `${song.tuningName}: ${strings} · ${song.keyLabel ? `тональность ${song.keyLabel} · ` : ''}${capoText}${referenceText}`;
 }
 
+function renderTuningCheck() {
+    tuningStringChecklist.replaceChildren();
+    if (!selectedSongData) return;
+    for (let index = 0; index < 6; index += 1) {
+        const note = midiToNote(getStringMidi(selectedSongData, index));
+        const item = document.createElement('button');
+        item.className = 'tuning-check-string';
+        item.type = 'button';
+        item.dataset.stringIndex = String(index);
+        item.setAttribute('aria-label', `${6 - index}-я струна, цель ${note}`);
+        item.innerHTML = `<small>${6 - index} СТРУНА</small><strong>${note}</strong><i>—</i>`;
+        item.addEventListener('click', () => {
+            selectedStringIndex = index;
+            autoTuneToggle.checked = false;
+            tuningCheckFrames = 0;
+            updateStringSelection();
+            if (tuningCheckActive) tuningCheckStatus.textContent = `Теперь сыграй ${6 - index}-ю струну ${note}.`;
+        });
+        tuningStringChecklist.append(item);
+    }
+    updateTuningCheckUI();
+}
+
+function updateTuningCheckUI() {
+    if (!selectedSongData) return;
+    const checkedCount = tuningCheckDone.size;
+    tuningCheckProgress.textContent = `${checkedCount} из 6`;
+    tuningCheckMeter.style.width = `${(checkedCount / 6) * 100}%`;
+    tuningStringChecklist.querySelectorAll('.tuning-check-string').forEach((item, index) => {
+        const isDone = tuningCheckDone.has(index);
+        const isCurrent = tuningCheckActive && index === selectedStringIndex;
+        item.classList.toggle('checked', isDone);
+        item.classList.toggle('current', isCurrent);
+        item.setAttribute('aria-pressed', String(isCurrent));
+        item.querySelector('i').textContent = isDone ? '✓' : isCurrent ? 'СЕЙЧАС' : '—';
+    });
+    tuningCheckButton.textContent = tuningCheckActive
+        ? 'Остановить проверку'
+        : checkedCount === 6 ? 'Проверить заново' : 'Проверить строй по звуку';
+}
+
+async function startTuningCheck() {
+    if (tuningCheckActive) {
+        stopTuningCheck(false);
+        tuningCheckStatus.textContent = `Проверено ${tuningCheckDone.size} из 6 струн. Нажми кнопку, чтобы запустить проверку заново.`;
+        return;
+    }
+    tuningCheckDone = new Set();
+    tuningCheckFrames = 0;
+    tuningCheckAutoTuneBefore = autoTuneToggle.checked;
+    autoTuneToggle.checked = false;
+    autoTuneToggle.disabled = true;
+    selectedStringIndex = 0;
+    tuningCheckActive = true;
+    updateStringSelection();
+    tuningCheckStatus.textContent = `Сыграй только 6-ю струну. Цель: ${midiToNote(getStringMidi(selectedSongData, selectedStringIndex))}. Если нота ниже — подтяни колок; если выше — ослабь.`;
+    if (!microphoneStream) await startMicrophone();
+    if (!microphoneStream) {
+        stopTuningCheck(false);
+        tuningCheckStatus.textContent = 'Проверка ждёт микрофон. Разреши доступ и нажми кнопку ещё раз.';
+        return;
+    }
+    micStatus.textContent = 'Проверка строя · сыграй подсвеченную струну отдельно';
+}
+
+function stopTuningCheck(complete) {
+    tuningCheckActive = false;
+    tuningCheckFrames = 0;
+    autoTuneToggle.disabled = false;
+    autoTuneToggle.checked = tuningCheckAutoTuneBefore;
+    updateStringSelection();
+    if (complete) {
+        tuningCheckStatus.textContent = 'Все шесть струн проверены и попали в строй этой песни. Отлично!';
+        micStatus.textContent = 'Строй проверен · все 6 струн в норме';
+    }
+}
+
+function advanceTuningCheck() {
+    const checkedString = selectedStringIndex;
+    tuningCheckDone.add(checkedString);
+    tuningCheckFrames = 0;
+    if (tuningCheckDone.size === 6) {
+        stopTuningCheck(true);
+        return;
+    }
+    selectedStringIndex = [0, 1, 2, 3, 4, 5].find(index => !tuningCheckDone.has(index));
+    updateStringSelection();
+    const note = midiToNote(getStringMidi(selectedSongData, selectedStringIndex));
+    tuningCheckStatus.textContent = `Верно, ${6 - checkedString}-я струна проверена. Теперь сыграй ${6 - selectedStringIndex}-ю струну · цель ${note}.`;
+}
+
 function updateLessonTempoLabel() {
     lessonTempoPercent = Number(lessonTempoSlider.value);
     const baseTempo = selectedSongData?.tempo || tempo;
@@ -338,6 +440,11 @@ function updateStringSelection() {
         part.classList.toggle('active', Number(part.dataset.stringIndex) === selectedStringIndex);
     });
     updateTargetLabel();
+    updateTuningCheckUI();
+    if (tuningCheckActive) {
+        const note = midiToNote(getStringMidi(selectedSongData, selectedStringIndex));
+        tuningCheckStatus.textContent = `Сыграй ${6 - selectedStringIndex}-ю струну · цель ${note}.`;
+    }
 }
 
 function renderStringTargets() {
@@ -369,6 +476,7 @@ function updateTargetLabel() {
 }
 
 function selectSong(song) {
+    if (tuningCheckActive) stopTuningCheck(false);
     lessonActive = false;
     selectedSongData = song;
     lessonTempoSlider.value = String(song.trainingTempoPercent || 70);
@@ -376,6 +484,10 @@ function selectSong(song) {
     selectedStringIndex = 0;
     selectedCapo = 0;
     tuning.textContent = song.tuningName;
+    songTuningCheck.hidden = false;
+    tuningCheckDone = new Set();
+    tuningCheckActive = false;
+    tuningCheckFrames = 0;
     selectedSong.textContent = `${song.artist} — ${song.title}`;
     tuningNote.textContent = song.note;
     updateSongSetup(song);
@@ -398,6 +510,7 @@ function selectSong(song) {
     guideNav.setAttribute('aria-disabled', String(!guideSongData));
     autoTuneToggle.checked = true;
     renderStringTargets();
+    renderTuningCheck();
     resetReading();
     showScreen('tunerScreen');
 }
@@ -1584,6 +1697,10 @@ function analyzeMicrophone() {
             : 'Жду звук струны';
         meterNeedle.style.left = '50%';
         lessonMeterNeedle.style.left = '50%';
+        if (tuningCheckActive) {
+            tuningCheckFrames = 0;
+            tuningCheckStatus.textContent = `Жду ${6 - selectedStringIndex}-ю струну · ${midiToNote(getStringMidi(selectedSongData, selectedStringIndex))}. Сыграй только её.`;
+        }
         meterNeedle.dataset.inTune = 'false';
         lessonCorrectFrames = 0;
         if (lessonActive && !lessonStepPassed) {
@@ -1630,6 +1747,19 @@ function analyzeMicrophone() {
         : targetCents < 0 ? `Ниже на ${Math.round(Math.abs(targetCents))} центов` : `Выше на ${Math.round(targetCents)} центов`;
     lessonMeterNeedle.style.left = `${50 + Math.max(-48, Math.min(48, targetCents))}%`;
     meterNeedle.dataset.inTune = String(Math.abs(targetCents) <= (lessonStep ? 30 : 5));
+    if (tuningCheckActive) {
+        const note = midiToNote(getStringMidi(selectedSongData, selectedStringIndex));
+        if (Math.abs(targetCents) <= 5) {
+            tuningCheckFrames += 1;
+            if (tuningCheckFrames >= 6) advanceTuningCheck();
+            else tuningCheckStatus.textContent = `Слышу ${note} · держи ноту ровно… ${tuningCheckFrames}/6`;
+        } else {
+            tuningCheckFrames = 0;
+            tuningCheckStatus.textContent = targetCents < 0
+                ? `${6 - selectedStringIndex}-я струна ниже ${note} на ${Math.round(Math.abs(targetCents))} центов · слегка подтяни колок.`
+                : `${6 - selectedStringIndex}-я струна выше ${note} на ${Math.round(targetCents)} центов · слегка ослабь колок.`;
+        }
+    }
     if (lessonStep) handleLessonPitch(targetCents, midi);
 }
 
@@ -1645,6 +1775,7 @@ referenceASelect.addEventListener('change', () => {
         renderLessonStep();
     }
 });
+tuningCheckButton.addEventListener('click', startTuningCheck);
 
 async function startMicrophone() {
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -1693,6 +1824,7 @@ async function startMicrophone() {
 }
 
 function stopMicrophone() {
+    if (tuningCheckActive) stopTuningCheck(false);
     if (performanceRecorder?.state === 'recording') performanceRecorder.stop();
     if (analysisTimer !== null) {
         window.clearInterval(analysisTimer);
