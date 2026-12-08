@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#1c1c1e">
     <title>GuitarRU</title>
-    <link rel="stylesheet" href="style.css?v=guitar-live-lesson-8">
+    <link rel="stylesheet" href="style.css?v=lesson-live-studio-9">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -142,46 +142,74 @@
                 <div class="lesson-progress-track"><span id="lessonProgressBar"></span></div>
             </div>
 
+            <div class="lesson-flow" aria-label="Этап урока">
+                <span class="lesson-flow-step active" data-flow="listen"><i>1</i> Слушай</span>
+                <span class="lesson-flow-step" data-flow="play"><i>2</i> Играй</span>
+                <span class="lesson-flow-step" data-flow="check"><i>3</i> Проверка</span>
+            </div>
+
             <div class="lesson-mode-switch" role="group" aria-label="Режим урока">
                 <button class="lesson-mode active" type="button" data-mode="note" aria-pressed="true">По одной струне</button>
                 <button class="lesson-mode" type="button" data-mode="fragment" aria-pressed="false">Аккордами</button>
             </div>
-            <label class="fragment-picker">Часть песни
-                <select id="lessonSectionSelect" aria-label="Выбрать часть песни"></select>
-            </label>
-            <section class="lesson-tempo-control" aria-label="Скорость учебного сопровождения">
-                <div><strong>Темп тренировки</strong><span id="lessonTempoValue">70% · — BPM</span></div>
-                <input id="lessonTempoSlider" type="range" min="50" max="100" value="70" aria-label="Скорость сопровождения">
-            </section>
+            <details class="lesson-settings">
+                <summary>Часть песни и скорость</summary>
+                <label class="fragment-picker">Часть песни
+                    <select id="lessonSectionSelect" aria-label="Выбрать часть песни"></select>
+                </label>
+                <section class="lesson-tempo-control" aria-label="Скорость учебного сопровождения">
+                    <div><strong>Темп тренировки</strong><span id="lessonTempoValue">70% · — BPM</span></div>
+                    <input id="lessonTempoSlider" type="range" min="50" max="100" value="70" aria-label="Скорость сопровождения">
+                </section>
+            </details>
 
             <div class="lesson-note-card">
-                <span id="lessonCardEyebrow" class="guide-eyebrow">СЫГРАЙТЕ АККОРД ПО ОДНОЙ СТРУНЕ</span>
+                <span id="lessonCardEyebrow" class="guide-eyebrow">СЫГРАЙ ПО ПОДСВЕЧЕННОЙ СТРУНЕ</span>
                 <strong id="lessonTargetNote" class="lesson-target-note">E2</strong>
                 <p id="lessonTargetPosition" class="lesson-target-position">6-я струна · открытая</p>
+                <div class="lesson-pitch-readout" aria-live="off">
+                    <strong id="lessonDetectedNote">—</strong>
+                    <span id="lessonCentsReading">Жду звук струны</span>
+                    <div class="lesson-pitch-meter"><i id="lessonMeterNeedle"></i><b></b></div>
+                </div>
                 <div class="lesson-chord-line"><span>СЕЙЧАС</span> <strong id="lessonChordName">Am</strong><span id="lessonNextChordPreview" class="lesson-next-chord-preview">ДАЛЕЕ · C</span></div>
                 <div id="lessonChordDiagram" class="lesson-chord-diagram" aria-label="Гриф гитары с подсвеченной струной и аппликатурой"></div>
+                <div class="lesson-finger-legend"><span>Цифры на грифе — пальцы</span><i><b>1</b> указательный</i><i><b>2</b> средний</i><i><b>3</b> безымянный</i><i><b>4</b> мизинец</i></div>
                 <div id="lessonStringProgress" class="lesson-string-progress" aria-label="Струны текущего аккорда"></div>
             </div>
+
+            <section class="lesson-live-playback" id="lessonLivePlayback" hidden aria-label="Живой ход аккордов и ритма">
+                <div><span>ТАКТ</span><strong id="lessonPlaybackBar">—</strong></div>
+                <div><span>СЕЙЧАС</span><strong id="lessonPlaybackChord">—</strong></div>
+                <div class="lesson-beat-pips" id="lessonBeatPips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                <div class="lesson-playback-meter"><i id="lessonPlaybackMeter"></i></div>
+            </section>
 
             <p id="lessonStatus" class="lesson-status" aria-live="polite">Включи микрофон: приложение будет слушать каждую струну и отмечать точные ноты.</p>
 
             <div class="lesson-actions">
                 <button id="listenTargetButton" class="secondary-action" type="button">Послушать эту ноту</button>
-                <button id="playLessonTrackButton" class="secondary-action" type="button">Послушать часть целиком</button>
+                <button id="playLessonTrackButton" class="secondary-action" type="button">Сыграть пример</button>
+                <button id="livePracticeButton" class="live-practice-button" type="button">▶ Играть в темпе <span>LIVE</span></button>
             </div>
-            <section class="lesson-live-playback" id="lessonLivePlayback" hidden aria-live="polite">
-                <div><span>ТАКТ</span><strong id="lessonPlaybackBar">—</strong></div>
-                <div><span>СЕЙЧАС</span><strong id="lessonPlaybackChord">—</strong></div>
-                <div class="lesson-playback-meter"><i id="lessonPlaybackMeter"></i></div>
-            </section>
-            <section class="performance-recorder" aria-label="Запись своего исполнения">
-                <div class="performance-recorder-heading"><strong>Твоё исполнение</strong><span id="performanceStatus">Запись остаётся на этом устройстве · для минусовки используй наушники</span></div>
-                <div class="performance-recorder-actions">
-                    <button id="recordPerformanceButton" class="record-performance-button" type="button">● Записать</button>
-                    <button id="playPerformanceButton" class="secondary-action" type="button" disabled>▶ Прослушать запись</button>
+            <div class="lesson-studio-launch">
+                <div><strong>Хочешь записать себя?</strong><span>Откроется отдельное окно — урок останется на месте.</span></div>
+                <button id="openPerformanceDialog" type="button">Записать себя <b>↗</b></button>
+            </div>
+            <dialog id="performanceDialog" class="performance-dialog" aria-labelledby="performanceDialogTitle">
+                <div class="performance-dialog-card">
+                    <div class="performance-dialog-top"><div><span class="guide-eyebrow">СТУДИЯ</span><h2 id="performanceDialogTitle">Твоя запись</h2></div><button id="closePerformanceDialog" type="button" aria-label="Закрыть">×</button></div>
+                    <p class="performance-dialog-help">Запиши игру отдельно от подсказки, затем прослушай здесь. Чтобы играть под минусовку, включи её на другом устройстве или надень наушники.</p>
+                    <section class="performance-recorder" aria-label="Запись своего исполнения">
+                        <div class="performance-recorder-heading"><strong>Микрофон устройства</strong><span id="performanceStatus">Запись хранится только на этом устройстве.</span></div>
+                        <div class="performance-recorder-actions">
+                            <button id="recordPerformanceButton" class="record-performance-button" type="button">● Записать</button>
+                            <button id="playPerformanceButton" class="secondary-action" type="button" disabled>▶ Прослушать запись</button>
+                        </div>
+                        <audio id="performanceAudio" controls hidden></audio>
+                    </section>
                 </div>
-                <audio id="performanceAudio" controls hidden></audio>
-            </section>
+            </dialog>
             <button id="lessonMicToggle" class="mic-toggle" type="button">Включить микрофон</button>
             <button id="lessonNextButton" class="lesson-next-button" type="button" disabled>Дальше</button>
             <button id="lessonRestartButton" class="lesson-restart-button" type="button">Начать сначала</button>
@@ -259,8 +287,8 @@
         </button>
     </nav>
 
-    <script src="songs.js?v=guitar-live-lesson-8"></script>
-    <script src="app.js?v=guitar-live-lesson-8"></script>
+    <script src="songs.js?v=lesson-live-studio-9"></script>
+    <script src="app.js?v=lesson-live-studio-9"></script>
 </body>
 </html>
 
