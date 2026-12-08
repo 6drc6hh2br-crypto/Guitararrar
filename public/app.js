@@ -37,6 +37,22 @@ const guideDescription = document.getElementById('guideDescription');
 const guideSource = document.getElementById('guideSource');
 const currentChord = document.getElementById('currentChord');
 const nextChord = document.getElementById('nextChord');
+const guideLiveInstruction = document.getElementById('guideLiveInstruction');
+const guideMicToggle = document.getElementById('guideMicToggle');
+const guideHeadphonesToggle = document.getElementById('guideHeadphonesToggle');
+const guideDetectedNote = document.getElementById('guideDetectedNote');
+const guidePitchStatus = document.getElementById('guidePitchStatus');
+const guideScrubber = document.getElementById('guideScrubber');
+const guideElapsed = document.getElementById('guideElapsed');
+const guideDuration = document.getElementById('guideDuration');
+const guideTimelineProgress = document.getElementById('guideTimelineProgress');
+const guideTimelineMarkers = document.getElementById('guideTimelineMarkers');
+const guideCalibration = document.getElementById('guideCalibration');
+const guideCalibrationHint = document.getElementById('guideCalibrationHint');
+const guideReviewSummary = document.getElementById('guideReviewSummary');
+const guideReviewScore = document.getElementById('guideReviewScore');
+const guideReviewCaption = document.getElementById('guideReviewCaption');
+const guideReviewList = document.getElementById('guideReviewList');
 const chordDiagram = document.getElementById('chordDiagram');
 const chordSequence = document.getElementById('chordSequence');
 const calibrateButton = document.getElementById('calibrateButton');
@@ -113,6 +129,15 @@ let guideSongData = null;
 let guideAudioKey = '';
 let guideObjectUrl = null;
 let guideEvents = [];
+let guideEventIndex = -1;
+let guideLearningActive = false;
+let guideLearningScored = false;
+let guideLiveAnimationFrame = null;
+let guideLivePitchFrames = 0;
+let guideLiveWrongFrames = 0;
+let guideSessionResults = [];
+let guideLastWrongMidi = null;
+let guideFeedbackUntil = 0;
 let calibrationIndex = 0;
 let calibrationActive = false;
 let visibleGuideChordIndex = -1;
@@ -269,6 +294,10 @@ function showScreen(screenId) {
         if (lessonPlaybackNodes.length) stopLessonTrack();
     }
     if (screenId !== 'tunerScreen' && tuningCheckActive) stopTuningCheck(false);
+    if (screenId !== 'guideScreen' && !guideAudio.paused) {
+        guideAudio.pause();
+        guideLearningActive = false;
+    }
     document.querySelectorAll('.screen').forEach(screen => {
         screen.hidden = screen.id !== screenId;
     });
@@ -505,7 +534,8 @@ function selectSong(song) {
     source.hidden = !song.sourceUrl;
     guideSongData = song.guide ? song : null;
     openGuideButton.disabled = !guideSongData;
-    openGuideButton.textContent = guideSongData ? 'Начать урок' : 'Урок скоро появится';
+    openGuideButton.textContent = guideSongData ? 'Начать live-урок по записи' : 'Урок скоро появится';
+    openSyncGuideButton.textContent = guideSongData ? 'Разучить аккорды без записи' : 'Урок скоро появится';
     openSyncGuideButton.disabled = !guideSongData;
     guideNav.setAttribute('aria-disabled', String(!guideSongData));
     autoTuneToggle.checked = true;
@@ -562,6 +592,8 @@ function getCalibrationStorageKey() {
 function openSongGuide() {
     if (!guideSongData?.guide) return;
     lessonActive = false;
+    guideLearningActive = false;
+    guideReviewSummary.hidden = true;
     guideSongTitle.textContent = `${guideSongData.artist} — ${guideSongData.title}`;
     guideSectionTitle.textContent = guideSongData.guide.section;
     guideDescription.textContent = guideSongData.guide.description;
@@ -573,12 +605,12 @@ function openSongGuide() {
         const saved = JSON.parse(localStorage.getItem(getCalibrationStorageKey()) || 'null');
         if (saved?.audioKey === guideAudioKey && Array.isArray(saved.events)) {
             guideEvents = saved.events;
-            guideStatus.textContent = 'Для этого аудиофайла уже сохранена разметка. Запусти запись — подсказки пойдут по времени.';
+            guideStatus.textContent = 'Запись уже размечена. Нажми Play — live-подсказки пойдут по времени.';
         } else {
             guideEvents = [];
             guideStatus.textContent = guideAudioKey
-                ? 'Отметь смены аккордов для этой версии аудиозаписи.'
-                : 'Сначала выбери аудиофайл песни.';
+                ? 'Шаг 2 · Разметь смены аккордов один раз — дальше приложение поведёт по записи автоматически.'
+                : 'Шаг 1 · Выбери запись песни с устройства.';
         }
     } catch {
         guideEvents = [];
@@ -586,10 +618,17 @@ function openSongGuide() {
     }
     calibrationActive = false;
     calibrationIndex = 0;
+    guideEventIndex = guideEvents.length ? 0 : -1;
     calibrateButton.disabled = !guideAudioKey;
-    calibrateButton.textContent = guideEvents.length ? 'Переразметить фрагмент' : 'Начать разметку';
+    calibrateButton.textContent = guideEvents.length ? 'Переразметить подсказки' : 'Начать разметку';
     markChordButton.disabled = true;
+    guideCalibration.open = guideEvents.length === 0;
+    guideCalibrationHint.textContent = guideEvents.length ? 'Метки сохранены для этой записи' : 'Нужно один раз для каждой записи';
+    guideMicToggle.textContent = microphoneStream ? 'Выключить микрофон' : 'Включить прослушивание гитары';
+    guidePitchStatus.textContent = microphoneStream ? 'Микрофон включён' : 'Микрофон выключен';
     setGuideChord(0);
+    updateGuideTimeline();
+    renderGuideTimelineMarkers();
     showScreen('guideScreen');
 }
 
@@ -611,6 +650,62 @@ function updateSequenceHighlight() {
     });
     const activeStep = chordSequence.querySelector('.chord-step.active');
     activeStep?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+}
+
+function formatGuideTime(seconds) {
+    if (!Number.isFinite(seconds)) return '0:00';
+    const whole = Math.max(0, Math.floor(seconds));
+    return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+function updateGuideTimeline() {
+    const duration = Number.isFinite(guideAudio.duration) ? guideAudio.duration : 0;
+    const currentTime = guideAudio.currentTime || 0;
+    guideElapsed.textContent = formatGuideTime(currentTime);
+    guideDuration.textContent = formatGuideTime(duration);
+    guideScrubber.max = String(Math.max(duration, 1));
+    if (!guideScrubber.matches(':active')) guideScrubber.value = String(currentTime);
+    guideTimelineProgress.style.width = `${duration ? (currentTime / duration) * 100 : 0}%`;
+}
+
+function renderGuideTimelineMarkers() {
+    guideTimelineMarkers.replaceChildren();
+    const duration = guideAudio.duration;
+    if (!duration || !guideEvents.length) return;
+    guideEvents.forEach((event, index) => {
+        const marker = document.createElement('i');
+        marker.className = `guide-timeline-marker${index === guideEventIndex ? ' active' : ''}`;
+        marker.style.left = `${Math.max(0, Math.min(100, (event.time / duration) * 100))}%`;
+        marker.title = `${formatGuideTime(event.time)} · ${event.chord}`;
+        guideTimelineMarkers.append(marker);
+    });
+}
+
+function updateGuideCountdown() {
+    if (!guideLearningActive || guideAudio.paused || guideEventIndex < 0) return;
+    if (performance.now() < guideFeedbackUntil) return;
+    const current = guideEvents[guideEventIndex];
+    const next = guideEvents[guideEventIndex + 1];
+    if (!current) return;
+    const chord = current.chord;
+    let instruction;
+    if (next) {
+        const remaining = Math.max(0, next.time - guideAudio.currentTime);
+        instruction = remaining > 1.2
+            ? `Сыграй ${chord}. Следующий аккорд через ${remaining.toFixed(1)} сек.`
+            : `Готовься: дальше ${next.chord}`;
+    } else {
+        instruction = `Последний аккорд фрагмента · ${chord}`;
+    }
+    if (guideLiveInstruction.textContent !== instruction) guideLiveInstruction.textContent = instruction;
+}
+
+function animateGuidePlayback() {
+    updateGuideFromAudio();
+    updateGuideTimeline();
+    updateGuideCountdown();
+    if (!guideAudio.paused && !guideAudio.ended) guideLiveAnimationFrame = window.requestAnimationFrame(animateGuidePlayback);
+    else guideLiveAnimationFrame = null;
 }
 
 function drawChord(name, target = chordDiagram, activeStringIndex = null, stringPassed = false) {
@@ -1373,11 +1468,13 @@ function setGuideChord(index) {
     if (!guideSongData?.guide) return;
     const chords = guideSongData.guide.chords;
     visibleGuideChordIndex = Math.max(0, Math.min(index, chords.length - 1));
-    const chord = chords[visibleGuideChordIndex];
+    const chord = guideEvents[visibleGuideChordIndex]?.chord || chords[visibleGuideChordIndex];
+    const upcomingChord = guideEvents[visibleGuideChordIndex + 1]?.chord || chords[visibleGuideChordIndex + 1];
     currentChord.textContent = chord;
-    nextChord.textContent = visibleGuideChordIndex + 1 < chords.length
-        ? `Следом: ${chords[visibleGuideChordIndex + 1]}`
+    nextChord.textContent = upcomingChord
+        ? `Следом: ${upcomingChord}`
         : 'Последний аккорд фрагмента';
+    guideLiveInstruction.textContent = `Сыграй ${chord}. Схема показывает аппликатуру и номера пальцев.`;
     drawChord(chord);
     updateSequenceHighlight();
 }
@@ -1389,13 +1486,129 @@ function updateGuideFromAudio() {
         if (guideAudio.currentTime >= guideEvents[index].time) activeIndex = index;
         else break;
     }
-    setGuideChord(activeIndex);
+    if (activeIndex !== guideEventIndex) {
+        guideEventIndex = activeIndex;
+        guideLivePitchFrames = 0;
+        guideLiveWrongFrames = 0;
+        guideLastWrongMidi = null;
+        guideFeedbackUntil = 0;
+        setGuideChord(activeIndex);
+        renderGuideTimelineMarkers();
+    }
+}
+
+function beginGuideLearningSession() {
+    guideLearningScored = false;
+    guideSessionResults = guideEvents.map(() => ({ matched: false, matchedNote: '', mistakes: [] }));
+    guideLivePitchFrames = 0;
+    guideLiveWrongFrames = 0;
+    guideLastWrongMidi = null;
+    guideFeedbackUntil = 0;
+    guideReviewSummary.hidden = true;
+}
+
+function handleGuideLivePitch(frequency) {
+    if (!guideLearningActive || guideAudio.paused || guideEventIndex < 0 || !guideEvents[guideEventIndex]) return;
+    if (!guideHeadphonesToggle.checked) {
+        guidePitchStatus.textContent = 'Для проверки надень наушники и отметь переключатель выше';
+        guideLiveInstruction.textContent = 'Запись играет, но микрофон не оценивает ноты без наушников.';
+        return;
+    }
+    guideLearningScored = true;
+    const chord = guideEvents[guideEventIndex].chord;
+    const fingering = CHORD_FINGERINGS[chord];
+    if (!fingering) {
+        guidePitchStatus.textContent = `Не нашёл схему аккорда ${chord}`;
+        return;
+    }
+    const pitchRatio = (guideSongData?.referenceAHz || 440) / 440;
+    const detectedMidi = 69 + (12 * Math.log2(frequency / 440));
+    const expected = fingering.map((fret, stringIndex) => fret === null ? null : ({
+        midi: STANDARD_OPEN_STRING_MIDI[stringIndex] + fret + (selectedCapo || 0) + (12 * Math.log2(pitchRatio)),
+        stringIndex
+    })).filter(Boolean);
+    let closest = null;
+    expected.forEach(item => {
+        const noteInNearestOctave = item.midi + 12 * Math.round((detectedMidi - item.midi) / 12);
+        const cents = (detectedMidi - noteInNearestOctave) * 100;
+        if (!closest || Math.abs(cents) < Math.abs(closest.cents)) closest = { ...item, cents };
+    });
+    if (!closest) return;
+    guideDetectedNote.textContent = midiToNote(detectedMidi);
+    const result = guideSessionResults[guideEventIndex];
+    if (Math.abs(closest.cents) <= 48) {
+        guideLiveWrongFrames = 0;
+        guideLastWrongMidi = null;
+        guideLivePitchFrames += 1;
+        guidePitchStatus.textContent = guideLivePitchFrames >= 3
+            ? `Подходит к ${chord} · ${Math.round(closest.cents)} центов ✓`
+            : `Слышу ${midiToNote(detectedMidi)} · сверяю с ${chord}…`;
+        if (guideLivePitchFrames >= 3 && result && !result.matched) {
+            result.matched = true;
+            result.matchedNote = midiToNote(detectedMidi);
+            drawChord(chord, chordDiagram, closest.stringIndex, true);
+            guideLiveInstruction.textContent = `Да, ${midiToNote(detectedMidi)} входит в ${chord}. Держи форму — скоро смена.`;
+            guideFeedbackUntil = performance.now() + 1500;
+        }
+        return;
+    }
+    guideLivePitchFrames = 0;
+    guideLiveWrongFrames += 1;
+    guidePitchStatus.textContent = `${midiToNote(detectedMidi)} · проверь аккорд ${chord}`;
+    if (guideLiveWrongFrames >= 4) {
+        if (result && guideLastWrongMidi !== Math.round(detectedMidi)) {
+            result.mistakes.push(midiToNote(detectedMidi));
+            guideLastWrongMidi = Math.round(detectedMidi);
+            drawChord(chord, chordDiagram, closest.stringIndex);
+            const targetString = 6 - closest.stringIndex;
+            guideLiveInstruction.textContent = `Проверь ${targetString}-ю струну в ${chord} и сыграй ноту с подсвеченной схемы.`;
+            guideFeedbackUntil = performance.now() + 1700;
+        }
+    }
+}
+
+function showGuideReview() {
+    guideReviewList.replaceChildren();
+    const chordsCount = guideEvents.length;
+    const correctCount = guideSessionResults.filter(result => result.matched).length;
+    const mistakeCount = guideSessionResults.filter(result => result.mistakes.length > 0).length;
+    guideReviewScore.textContent = guideLearningScored
+        ? `${correctCount} из ${chordsCount} подсказок совпали по ноте`
+        : 'Запись прослушана';
+    if (!guideLearningScored) {
+        guideReviewCaption.textContent = 'Чтобы приложение отмечало ноты и ошибки, включи микрофон и слушай запись в наушниках.';
+        guideReviewSummary.hidden = false;
+        return;
+    }
+    guideReviewCaption.textContent = mistakeCount
+        ? `Нашёл места для повтора: ${mistakeCount}. Разбери их медленно и пройди ещё раз.`
+        : correctCount === chordsCount
+            ? 'Отлично: микрофон услышал ноты из всех отмеченных аккордов.'
+            : 'Некоторые смены прошли без подтверждённой ноты. Повтори их по схеме ниже.';
+    guideSessionResults.forEach((result, index) => {
+        if (result.matched && result.mistakes.length === 0) return;
+        const item = document.createElement('li');
+        const event = guideEvents[index];
+        const heard = result.mistakes.length ? ` · услышал: ${[...new Set(result.mistakes)].join(', ')}` : '';
+        item.textContent = `${formatGuideTime(event.time)} · ${event.chord} — ${result.matched ? 'нашёл ноту аккорда' : 'нужно повторить аппликатуру'}${heard}`;
+        guideReviewList.append(item);
+    });
+    if (!guideReviewList.childElementCount) {
+        const item = document.createElement('li');
+        item.textContent = 'Ошибок нет — хороший проход!';
+        guideReviewList.append(item);
+    }
+    guideReviewSummary.hidden = false;
+    guideReviewSummary.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 function persistGuideEvents() {
     if (!guideSongData || !guideAudioKey) return;
     try {
         localStorage.setItem(getCalibrationStorageKey(), JSON.stringify({ audioKey: guideAudioKey, events: guideEvents }));
+        guideCalibrationHint.textContent = 'Метки сохранены для этой записи';
+        guideCalibration.open = false;
+        renderGuideTimelineMarkers();
     } catch {
         guideStatus.textContent = 'Не удалось сохранить разметку в этом браузере.';
     }
@@ -1404,13 +1617,16 @@ function persistGuideEvents() {
 function startCalibration() {
     if (!guideSongData?.guide || !guideAudioKey) return;
     calibrationActive = true;
+    guideLearningActive = false;
     calibrationIndex = 0;
     guideEvents = [{ time: guideAudio.currentTime, chord: guideSongData.guide.chords[0] }];
+    guideEventIndex = 0;
     setGuideChord(0);
+    renderGuideTimelineMarkers();
     calibrateButton.disabled = true;
     markChordButton.disabled = false;
     markChordButton.textContent = `Следующий: ${guideSongData.guide.chords[1]}`;
-    guideStatus.textContent = `Разметка: ${guideSongData.guide.chords[0]}. Нажимай кнопку в момент каждой смены аккорда.`;
+    guideStatus.textContent = `Слушай запись. Когда начнётся следующий аккорд ${guideSongData.guide.chords[1] || ''}, нажми «Сменился аккорд».`;
     guideAudio.play().catch(() => {
         guideStatus.textContent = 'Нажми Play на аудиозаписи, затем продолжи разметку.';
     });
@@ -1425,24 +1641,28 @@ function markNextChord() {
         markChordButton.disabled = true;
         markChordButton.textContent = 'Разметка готова';
         calibrateButton.disabled = false;
-        calibrateButton.textContent = 'Переразметить фрагмент';
+        calibrateButton.textContent = 'Переразметить подсказки';
         persistGuideEvents();
-        guideStatus.textContent = `Готово: отмечено ${guideEvents.length} смен аккорда. Теперь Play будет переключать подсказки синхронно.`;
+        guideEventIndex = guideEvents.length - 1;
+        guideStatus.textContent = `Готово · ${guideEvents.length} подсказок привязаны к записи. Надень наушники, включи микрофон и нажми Play.`;
         updateGuideFromAudio();
         return;
     }
 
     const chord = chords[calibrationIndex];
     guideEvents.push({ time: guideAudio.currentTime, chord });
+    guideEventIndex = calibrationIndex;
     setGuideChord(calibrationIndex);
+    renderGuideTimelineMarkers();
     if (calibrationIndex === chords.length - 1) {
         calibrationActive = false;
         markChordButton.disabled = true;
         markChordButton.textContent = 'Разметка готова';
         calibrateButton.disabled = false;
-        calibrateButton.textContent = 'Переразметить фрагмент';
+        calibrateButton.textContent = 'Переразметить подсказки';
         persistGuideEvents();
-        guideStatus.textContent = `Готово: отмечено ${guideEvents.length} смен аккорда. Теперь Play будет переключать подсказки синхронно.`;
+        guideEventIndex = guideEvents.length - 1;
+        guideStatus.textContent = `Готово · ${guideEvents.length} подсказок привязаны к записи. Надень наушники, включи микрофон и нажми Play.`;
         updateGuideFromAudio();
         return;
     }
@@ -1452,8 +1672,8 @@ function markNextChord() {
     guideStatus.textContent = `Отмечено ${calibrationIndex + 1} из ${chords.length} аккордов · сейчас ${chord}`;
 }
 
-openGuideButton.addEventListener('click', () => startSongLesson());
-openSyncGuideButton.addEventListener('click', openSongGuide);
+openGuideButton.addEventListener('click', openSongGuide);
+openSyncGuideButton.addEventListener('click', () => startSongLesson());
 document.getElementById('lessonBack').addEventListener('click', () => {
     lessonActive = false;
     showScreen('tunerScreen');
@@ -1533,6 +1753,8 @@ guideBack.addEventListener('click', () => showScreen('tunerScreen'));
 audioFile.addEventListener('change', () => {
     const file = audioFile.files?.[0];
     if (!file) return;
+    guideAudio.pause();
+    guideLearningActive = false;
     if (guideObjectUrl) URL.revokeObjectURL(guideObjectUrl);
     guideObjectUrl = URL.createObjectURL(file);
     guideAudioKey = `${file.name}|${file.size}|${file.lastModified}`;
@@ -1540,23 +1762,91 @@ audioFile.addEventListener('change', () => {
     guideAudio.load();
     audioFileName.textContent = file.name;
     guideEvents = [];
+    guideEventIndex = -1;
+    guideFeedbackUntil = 0;
     calibrationActive = false;
     markChordButton.disabled = true;
     markChordButton.textContent = 'Следующий аккорд';
+    try {
+        const saved = JSON.parse(localStorage.getItem(getCalibrationStorageKey()) || 'null');
+        if (saved?.audioKey === guideAudioKey && Array.isArray(saved.events)) guideEvents = saved.events;
+    } catch { guideEvents = []; }
     calibrateButton.disabled = false;
-    calibrateButton.textContent = 'Начать разметку';
-    guideStatus.textContent = 'Файл загружен. Перемотай к началу нужного фрагмента и начни разметку.';
+    calibrateButton.textContent = guideEvents.length ? 'Переразметить подсказки' : 'Начать разметку';
+    guideEventIndex = guideEvents.length ? 0 : -1;
+    guideCalibration.open = guideEvents.length === 0;
+    guideCalibrationHint.textContent = guideEvents.length ? 'Метки сохранены для этой записи' : 'Нужно один раз для каждой записи';
+    guideStatus.textContent = guideEvents.length
+        ? 'Запись загружена · подсказки уже размечены. Надень наушники, включи микрофон и нажми Play.'
+        : 'Шаг 2 · Запись загружена. Разметь моменты смены аккордов один раз.';
+    guideLiveInstruction.textContent = guideEvents.length
+        ? 'Нажми Play — подскажу аккорд сейчас и заранее покажу следующий.'
+        : 'Сначала один раз отметь смены аккордов в настройке ниже.';
+    guideReviewSummary.hidden = true;
+    setGuideChord(0);
+    updateGuideTimeline();
+    renderGuideTimelineMarkers();
 });
 calibrateButton.addEventListener('click', startCalibration);
 markChordButton.addEventListener('click', markNextChord);
-guideAudio.addEventListener('timeupdate', updateGuideFromAudio);
-guideAudio.addEventListener('seeked', updateGuideFromAudio);
+guideAudio.addEventListener('loadedmetadata', () => {
+    updateGuideTimeline();
+    renderGuideTimelineMarkers();
+});
+guideAudio.addEventListener('timeupdate', () => {
+    updateGuideFromAudio();
+    updateGuideTimeline();
+});
+guideAudio.addEventListener('seeked', () => {
+    updateGuideFromAudio();
+    updateGuideTimeline();
+});
+guideScrubber.addEventListener('input', () => {
+    guideAudio.currentTime = Number(guideScrubber.value);
+    updateGuideFromAudio();
+    updateGuideTimeline();
+});
+guideAudio.addEventListener('play', () => {
+    if (!calibrationActive && guideEvents.length) {
+        if (!guideLearningActive) beginGuideLearningSession();
+        guideLearningActive = true;
+        if (!microphoneStream) guidePitchStatus.textContent = 'Включи микрофон, чтобы получать проверку нот';
+        else if (!guideHeadphonesToggle.checked) guidePitchStatus.textContent = 'Отметь наушники — иначе микрофон услышит запись';
+        else guidePitchStatus.textContent = 'Слушаю твою гитару · сыграй текущий аккорд';
+        updateGuideFromAudio();
+    }
+    if (guideLiveAnimationFrame !== null) window.cancelAnimationFrame(guideLiveAnimationFrame);
+    guideLiveAnimationFrame = window.requestAnimationFrame(animateGuidePlayback);
+});
+guideAudio.addEventListener('pause', () => {
+    if (guideLiveAnimationFrame !== null) window.cancelAnimationFrame(guideLiveAnimationFrame);
+    guideLiveAnimationFrame = null;
+});
+guideHeadphonesToggle.addEventListener('change', () => {
+    guidePitchStatus.textContent = guideHeadphonesToggle.checked
+        ? microphoneStream ? 'Наушники включены · микрофон слушает гитару' : 'Теперь включи микрофон'
+        : 'Надень наушники для проверки без эха записи';
+});
+guideMicToggle.addEventListener('click', () => {
+    if (microphoneStream) stopMicrophone();
+    else startMicrophone();
+});
+document.getElementById('guideReviewAgainButton').addEventListener('click', () => {
+    guideReviewSummary.hidden = true;
+    guideAudio.currentTime = 0;
+    guideAudio.play().catch(() => {
+        guideStatus.textContent = 'Нажми Play на аудиоплеере, чтобы пройти запись ещё раз.';
+    });
+});
 guideAudio.addEventListener('ended', () => {
     if (calibrationActive) {
         calibrationActive = false;
         markChordButton.disabled = true;
         calibrateButton.disabled = false;
         guideStatus.textContent = 'Запись закончилась до завершения разметки. Начни разметку заново или выбери более короткий фрагмент.';
+    } else if (guideLearningActive) {
+        guideLearningActive = false;
+        showGuideReview();
     }
 });
 
@@ -1701,6 +1991,10 @@ function analyzeMicrophone() {
             tuningCheckFrames = 0;
             tuningCheckStatus.textContent = `Жду ${6 - selectedStringIndex}-ю струну · ${midiToNote(getStringMidi(selectedSongData, selectedStringIndex))}. Сыграй только её.`;
         }
+        if (guideLearningActive && !guideAudio.paused) {
+            guideDetectedNote.textContent = '—';
+            guidePitchStatus.textContent = guideHeadphonesToggle.checked ? 'Жду твою гитару · сыграй текущий аккорд' : 'Надень наушники для проверки без эха записи';
+        }
         meterNeedle.dataset.inTune = 'false';
         lessonCorrectFrames = 0;
         if (lessonActive && !lessonStepPassed) {
@@ -1761,6 +2055,7 @@ function analyzeMicrophone() {
         }
     }
     if (lessonStep) handleLessonPitch(targetCents, midi);
+    if (guideLearningActive && !guideAudio.paused) handleGuideLivePitch(detectedFrequency);
 }
 
 referenceASelect.addEventListener('change', () => {
@@ -1781,10 +2076,12 @@ async function startMicrophone() {
     if (!navigator.mediaDevices?.getUserMedia) {
         micStatus.textContent = 'Для микрофона открой Mini App через HTTPS.';
         lessonStatus.textContent = 'Микрофон доступен при открытии приложения по HTTPS.';
+        guidePitchStatus.textContent = 'Микрофон доступен при открытии приложения по HTTPS.';
         return;
     }
     micToggle.disabled = true;
     lessonMicToggle.disabled = true;
+    guideMicToggle.disabled = true;
     micStatus.textContent = 'Запрашиваю доступ к микрофону…';
     try {
         microphoneStream = await navigator.mediaDevices.getUserMedia({
@@ -1802,7 +2099,11 @@ async function startMicrophone() {
         analysisTimer = window.setInterval(analyzeMicrophone, 90);
         micToggle.textContent = 'Выключить микрофон';
         lessonMicToggle.textContent = 'Выключить микрофон';
+        guideMicToggle.textContent = 'Выключить микрофон';
         micStatus.textContent = 'Микрофон включён · сыграй любую струну';
+        guidePitchStatus.textContent = guideLearningActive && !guideAudio.paused
+            ? guideHeadphonesToggle.checked ? 'Микрофон слушает гитару · сыграй текущий аккорд' : 'Отметь наушники, чтобы включить проверку нот'
+            : guideHeadphonesToggle.checked ? 'Микрофон слушает гитару · нажми Play на записи' : 'Микрофон включён · отметь, что слушаешь в наушниках';
         if (lessonActive && lessonMode === 'note' && !lessonStepPassed) updateLessonFlow('play');
         resetReading();
     } catch (error) {
@@ -1817,9 +2118,11 @@ async function startMicrophone() {
             micStatus.textContent = error.message || 'Не удалось включить микрофон.';
             lessonStatus.textContent = error.message || 'Не удалось включить микрофон.';
         }
+        guidePitchStatus.textContent = error.message || 'Не удалось включить микрофон.';
     } finally {
         micToggle.disabled = false;
         lessonMicToggle.disabled = false;
+        guideMicToggle.disabled = false;
     }
 }
 
@@ -1840,8 +2143,10 @@ function stopMicrophone() {
     }
     micToggle.textContent = 'Включить микрофон';
     lessonMicToggle.textContent = 'Включить микрофон';
+    guideMicToggle.textContent = 'Включить прослушивание гитары';
     micToggle.disabled = false;
     micStatus.textContent = 'Микрофон выключен';
+    guidePitchStatus.textContent = 'Микрофон выключен';
     if (lessonActive && lessonMode === 'note' && !lessonStepPassed) updateLessonFlow('listen');
     resetReading();
 }
