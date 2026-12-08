@@ -67,6 +67,16 @@ const metronomeBeatLabel = document.getElementById('metronomeBeat');
 const songSetupText = document.getElementById('songSetupText');
 const referenceAControl = document.getElementById('referenceAControl');
 const referenceASelect = document.getElementById('referenceASelect');
+const lessonTempoSlider = document.getElementById('lessonTempoSlider');
+const lessonTempoValue = document.getElementById('lessonTempoValue');
+const lessonLivePlayback = document.getElementById('lessonLivePlayback');
+const lessonPlaybackBar = document.getElementById('lessonPlaybackBar');
+const lessonPlaybackChord = document.getElementById('lessonPlaybackChord');
+const lessonPlaybackMeter = document.getElementById('lessonPlaybackMeter');
+const recordPerformanceButton = document.getElementById('recordPerformanceButton');
+const playPerformanceButton = document.getElementById('playPerformanceButton');
+const performanceStatus = document.getElementById('performanceStatus');
+const performanceAudio = document.getElementById('performanceAudio');
 const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const STANDARD_OPEN_STRING_MIDI = [40, 45, 50, 55, 59, 64];
 const ANALYSIS_WINDOW_SIZE = 3072;
@@ -96,6 +106,19 @@ let lessonCorrectFrames = 0;
 let lessonStepPassed = false;
 let lessonPlaybackNodes = [];
 let lessonPlaybackTimer = null;
+let lessonPlaybackVisualTimer = null;
+let lessonPlaybackTimeline = [];
+let lessonPlaybackStartTime = 0;
+let lessonPlaybackBeatDuration = 0;
+let lessonTempoPercent = 70;
+let targetPlaybackNode = null;
+let targetPlaybackTimer = null;
+let microphonePlaybackLockOwner = '';
+let microphonePlaybackLockTimer = null;
+let microphoneIgnoreUntil = 0;
+let performanceRecorder = null;
+let performanceChunks = [];
+let performanceRecordingUrl = '';
 let lessonMode = 'note';
 const guitarSampleKeys = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'];
 const guitarSampleBuffers = new Map();
@@ -278,6 +301,13 @@ function updateSongSetup(song, capo = selectedCapo) {
     songSetupText.textContent = `${song.tuningName}: ${strings} · ${song.keyLabel ? `тональность ${song.keyLabel} · ` : ''}${capoText}${referenceText}`;
 }
 
+function updateLessonTempoLabel() {
+    lessonTempoPercent = Number(lessonTempoSlider.value);
+    const baseTempo = selectedSongData?.tempo || tempo;
+    const playbackTempo = Math.round(baseTempo * lessonTempoPercent / 100);
+    lessonTempoValue.textContent = `${lessonTempoPercent}% · ${playbackTempo} BPM`;
+}
+
 function updateStringSelection() {
     [...stringTargets.children].forEach((button, index) => {
         button.setAttribute('aria-pressed', String(index === selectedStringIndex));
@@ -319,6 +349,8 @@ function updateTargetLabel() {
 function selectSong(song) {
     lessonActive = false;
     selectedSongData = song;
+    lessonTempoSlider.value = String(song.trainingTempoPercent || 70);
+    updateLessonTempoLabel();
     selectedStringIndex = 0;
     selectedCapo = 0;
     tuning.textContent = song.tuningName;
@@ -669,7 +701,102 @@ async function loadGuitarSample(stringIndex, context) {
     return guitarSamplePromises.get(key);
 }
 
-async function scheduleLessonTone(midi, startTime, duration = 0.3, stringIndex = null, pitchRatio = 1) {
+function lockMicrophoneForPlayback(owner, durationMs, statusText) {
+    microphonePlaybackLockOwner = owner;
+    microphoneIgnoreUntil = performance.now() + durationMs;
+    lessonCorrectFrames = 0;
+    if (microphonePlaybackLockTimer !== null) window.clearTimeout(microphonePlaybackLockTimer);
+    if (lessonActive && !lessonStepPassed) lessonStatus.textContent = statusText;
+    microphonePlaybackLockTimer = window.setTimeout(() => unlockMicrophoneAfterPlayback(owner, 350), durationMs);
+}
+
+function unlockMicrophoneAfterPlayback(owner, settleMs = 0) {
+    if (microphonePlaybackLockOwner !== owner && microphonePlaybackLockOwner !== `${owner}-tail`) return;
+    if (microphonePlaybackLockTimer !== null) {
+        window.clearTimeout(microphonePlaybackLockTimer);
+        microphonePlaybackLockTimer = null;
+    }
+    if (settleMs > 0) {
+        microphonePlaybackLockOwner = `${owner}-tail`;
+        microphoneIgnoreUntil = performance.now() + settleMs;
+        microphonePlaybackLockTimer = window.setTimeout(() => unlockMicrophoneAfterPlayback(`${owner}-tail`), settleMs);
+        return;
+    }
+    microphonePlaybackLockOwner = '';
+    microphoneIgnoreUntil = 0;
+    if (lessonActive && !lessonStepPassed) lessonStatus.textContent = 'Пример закончился. Теперь сыграй подсвеченную струну — микрофон слушает тебя.';
+}
+
+function cancelMicrophonePlaybackLock(owner, settleMs = 0) {
+    if (microphonePlaybackLockOwner !== owner && microphonePlaybackLockOwner !== `${owner}-tail`) return;
+    unlockMicrophoneAfterPlayback(microphonePlaybackLockOwner, settleMs);
+}
+
+async function togglePerformanceRecording() {
+    if (performanceRecorder?.state === 'recording') {
+        performanceRecorder.stop();
+        return;
+    }
+    if (!window.MediaRecorder) {
+        performanceStatus.textContent = 'Запись недоступна в этом браузере. Открой приложение в Safari или Telegram.';
+        return;
+    }
+    stopLessonTrack();
+    stopTargetNote();
+    performanceAudio.pause();
+    if (!microphoneStream) await startMicrophone();
+    if (!microphoneStream) {
+        performanceStatus.textContent = 'Сначала разреши доступ к микрофону.';
+        return;
+    }
+    const mimeType = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm']
+        .find(type => MediaRecorder.isTypeSupported?.(type));
+    try {
+        performanceChunks = [];
+        performanceRecorder = mimeType ? new MediaRecorder(microphoneStream, { mimeType }) : new MediaRecorder(microphoneStream);
+        performanceRecorder.addEventListener('dataavailable', event => {
+            if (event.data?.size) performanceChunks.push(event.data);
+        });
+        performanceRecorder.addEventListener('stop', () => {
+            recordPerformanceButton.textContent = '● Записать ещё';
+            recordPerformanceButton.classList.remove('recording');
+            if (!performanceChunks.length) {
+                performanceStatus.textContent = 'Запись пустая. Проверь микрофон и попробуй ещё раз.';
+                return;
+            }
+            const blob = new Blob(performanceChunks, { type: performanceRecorder.mimeType || 'audio/webm' });
+            if (performanceRecordingUrl) URL.revokeObjectURL(performanceRecordingUrl);
+            performanceRecordingUrl = URL.createObjectURL(blob);
+            performanceAudio.src = performanceRecordingUrl;
+            performanceAudio.hidden = false;
+            playPerformanceButton.disabled = false;
+            recordPerformanceButton.textContent = '● Записать ещё';
+            recordPerformanceButton.classList.remove('recording');
+            performanceStatus.textContent = `Готово · ${Math.max(1, Math.round(performanceAudio.duration || 0))} сек · хранится только на устройстве`;
+        });
+        performanceRecorder.start(250);
+        recordPerformanceButton.textContent = '■ Остановить запись';
+        recordPerformanceButton.classList.add('recording');
+        playPerformanceButton.disabled = true;
+        performanceStatus.textContent = 'Записываю микрофон. Сопровождение и пример остановлены.';
+    } catch (error) {
+        performanceStatus.textContent = error.message || 'Не удалось начать запись.';
+    }
+}
+
+async function togglePerformancePlayback() {
+    if (!performanceAudio.src) return;
+    if (performanceAudio.paused) {
+        stopLessonTrack();
+        stopTargetNote();
+        try { await performanceAudio.play(); }
+        catch { performanceStatus.textContent = 'Нажми воспроизведение на аудиоплеере.'; }
+    } else {
+        performanceAudio.pause();
+    }
+}
+
+async function scheduleLessonTone(midi, startTime, duration = 0.3, stringIndex = null, pitchRatio = 1, velocity = 1) {
     const context = await getReferenceAudioContext();
     if (stringIndex !== null && guitarSampleKeys[stringIndex]) {
         const buffer = await loadGuitarSample(stringIndex, context);
@@ -677,12 +804,13 @@ async function scheduleLessonTone(midi, startTime, duration = 0.3, stringIndex =
         const gain = context.createGain();
         player.buffer = buffer;
         player.playbackRate.setValueAtTime(2 ** ((midi - STANDARD_OPEN_STRING_MIDI[stringIndex]) / 12) * pitchRatio, startTime);
-        gain.gain.setValueAtTime(0.82, startTime);
-        gain.gain.setValueAtTime(0.82, Math.max(startTime, startTime + duration - 0.035));
-        gain.gain.linearRampToValueAtTime(0.0001, startTime + duration);
+        const noteDuration = Math.min(duration, buffer.duration);
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.linearRampToValueAtTime(0.72 * velocity, startTime + 0.006);
+        gain.gain.setTargetAtTime(0.0001, startTime + Math.min(0.18, noteDuration * 0.25), Math.max(0.22, noteDuration * 0.42));
         player.connect(gain).connect(context.destination);
         player.start(startTime);
-        player.stop(startTime + duration + 0.01);
+        player.stop(startTime + noteDuration + 0.02);
         return player;
     }
     const oscillator = context.createOscillator();
@@ -701,14 +829,40 @@ async function scheduleLessonTone(midi, startTime, duration = 0.3, stringIndex =
 }
 
 async function playTargetNote() {
+    if (performanceRecorder?.state === 'recording') {
+        lessonStatus.textContent = 'Сначала останови запись, потом включай пример.';
+        return;
+    }
+    stopTargetNote();
+    stopLessonTrack();
+    performanceAudio.pause();
     const step = lessonSteps[lessonStepIndex];
     if (!step || step.mode === 'fragment') return;
     try {
         const context = await getReferenceAudioContext();
-        await scheduleLessonTone(step.midi, context.currentTime + 0.03, 2.8, step.stringIndex, step.pitchRatio);
+        const noteDuration = 1.5;
+        targetPlaybackNode = await scheduleLessonTone(step.midi, context.currentTime + 0.03, noteDuration, step.stringIndex, step.pitchRatio);
+        lockMicrophoneForPlayback('target-note', noteDuration * 1000, 'Слушай пример ноты — он не засчитывается как сыгранная струна.');
+        targetPlaybackTimer = window.setTimeout(() => {
+            targetPlaybackTimer = null;
+            targetPlaybackNode = null;
+            unlockMicrophoneAfterPlayback('target-note', 350);
+        }, noteDuration * 1000);
     } catch (error) {
         lessonStatus.textContent = error.message || 'Не удалось воспроизвести ноту.';
     }
+}
+
+function stopTargetNote() {
+    if (targetPlaybackTimer !== null) {
+        window.clearTimeout(targetPlaybackTimer);
+        targetPlaybackTimer = null;
+    }
+    if (targetPlaybackNode) {
+        try { targetPlaybackNode.stop(); } catch { /* The reference note may have ended. */ }
+        targetPlaybackNode = null;
+    }
+    cancelMicrophonePlaybackLock('target-note', 250);
 }
 
 function stopLessonTrack() {
@@ -720,7 +874,51 @@ function stopLessonTrack() {
         try { node.stop(); } catch { /* The note may already have ended. */ }
     });
     lessonPlaybackNodes = [];
+    if (lessonPlaybackVisualTimer !== null) {
+        window.clearInterval(lessonPlaybackVisualTimer);
+        lessonPlaybackVisualTimer = null;
+    }
+    lessonPlaybackTimeline = [];
+    lessonLivePlayback.hidden = true;
+    cancelMicrophonePlaybackLock('lesson-track', 250);
     playLessonTrackButton.textContent = 'Послушать часть целиком';
+    if (lessonActive) renderLessonStep();
+}
+
+function scheduleCountInClick(context, time, accent = false) {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(accent ? 1320 : 920, time);
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.exponentialRampToValueAtTime(accent ? 0.16 : 0.1, time + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start(time);
+    oscillator.stop(time + 0.06);
+    return oscillator;
+}
+
+function updateLessonPlaybackVisuals() {
+    if (!lessonPlaybackTimeline.length || !referenceAudioContext) return;
+    const beat = (referenceAudioContext.currentTime - lessonPlaybackStartTime) / lessonPlaybackBeatDuration;
+    if (beat < 0) {
+        lessonPlaybackBar.textContent = 'Вступление';
+        lessonPlaybackChord.textContent = 'Приготовься';
+        lessonPlaybackMeter.style.width = '0%';
+        return;
+    }
+    const timelineIndex = lessonPlaybackTimeline.findIndex(item => beat >= item.startBeat && beat < item.startBeat + item.beats);
+    if (timelineIndex < 0) return;
+    const item = lessonPlaybackTimeline[timelineIndex];
+    const next = lessonPlaybackTimeline[timelineIndex + 1];
+    const chordProgress = (beat - item.startBeat) / item.beats;
+    lessonPlaybackBar.textContent = `${timelineIndex + 1} / ${lessonPlaybackTimeline.length} · доля ${Math.min(item.beats, Math.floor((beat - item.startBeat) % item.beats) + 1)}`;
+    lessonPlaybackChord.textContent = item.chord;
+    lessonPlaybackMeter.style.width = `${Math.max(0, Math.min(100, chordProgress * 100))}%`;
+    lessonChordName.textContent = item.chord;
+    lessonNextChordPreview.textContent = next ? `ДАЛЕЕ · ${next.chord}` : 'КОНЕЦ ЧАСТИ';
+    drawChord(item.chord, document.getElementById('lessonChordDiagram'));
 }
 
 async function playLessonTrack() {
@@ -731,45 +929,90 @@ async function playLessonTrack() {
     const section = selectedSongData?.guide?.sections?.[Number(lessonSectionSelect.value)];
     const chords = section?.chords || lessonSteps.map(step => step.chord).filter(Boolean);
     if (!chords.length) return;
+    if (performanceRecorder?.state === 'recording') {
+        lessonStatus.textContent = 'Останови запись перед воспроизведением сопровождения.';
+        return;
+    }
+    stopTargetNote();
+    performanceAudio.pause();
     try {
         const context = await getReferenceAudioContext();
         const events = [];
         const capo = section?.capo ?? 0;
         const pitchRatio = (selectedSongData.referenceAHz || 440) / 440;
-        const beatDuration = 60 / (selectedSongData.tempo || tempo);
+        const playbackTempo = (selectedSongData.tempo || tempo) * lessonTempoPercent / 100;
+        const beatDuration = 60 / playbackTempo;
         const beatsPerChord = selectedSongData.beatsPerChord || 4;
         const pattern = selectedSongData.strumPattern || (beatsPerChord === 3
             ? [{ beat: 0, up: false }, { beat: 0.5, up: true }, { beat: 1, up: false }, { beat: 1.5, up: true }, { beat: 2, up: false }, { beat: 2.5, up: true }]
             : [{ beat: 0, up: false }, { beat: 0.5, up: true }, { beat: 1, up: false }, { beat: 1.5, up: true }, { beat: 2, up: false }, { beat: 2.5, up: true }, { beat: 3, up: false }, { beat: 3.5, up: true }]);
+        let beatCursor = 0;
+        lessonPlaybackTimeline = [];
         chords.forEach((chord, chordIndex) => {
             const fingering = CHORD_FINGERINGS[chord];
-            if (!fingering) return;
-            pattern.forEach(stroke => {
-                const playableStrings = fingering.map((fret, stringIndex) => ({ fret, stringIndex }))
-                    .filter(string => string.fret !== null && (!stroke.up || string.stringIndex > 0));
-                if (stroke.up) playableStrings.reverse();
-                playableStrings.forEach((string, strumIndex) => {
+            const chordBeats = section?.chordBeats?.[chordIndex] || beatsPerChord;
+            lessonPlaybackTimeline.push({ chord, startBeat: beatCursor, beats: chordBeats });
+            if (fingering) {
+                for (let barOffset = 0; barOffset < chordBeats; barOffset += beatsPerChord) {
+                    pattern.filter(stroke => stroke.beat + barOffset < chordBeats).forEach(stroke => {
+                        const playableStrings = fingering.map((fret, stringIndex) => ({ fret, stringIndex }))
+                            .filter(string => string.fret !== null && (!stroke.up || string.stringIndex > 0));
+                        if (stroke.up) playableStrings.reverse();
+                        playableStrings.forEach((string, strumIndex) => {
+                            const accent = stroke.beat === 0 && barOffset === 0;
+                            events.push({
+                                midi: STANDARD_OPEN_STRING_MIDI[string.stringIndex] + string.fret + capo,
+                                pitchRatio,
+                                stringIndex: string.stringIndex,
+                                velocity: stroke.up ? 0.34 : (accent ? 0.58 : 0.46),
+                                offset: (beatCursor + barOffset + stroke.beat) * beatDuration + strumIndex * 0.014
+                            });
+                        });
+                    });
+                }
+            } else {
+                throw new Error(`Для аккорда ${chord} ещё нет аппликатуры.`);
+            }
+            // Bass pulse keeps the progression grounded instead of making every beat sound like the same chord hit.
+            const bassString = fingering.findIndex(fret => fret !== null);
+            if (bassString >= 0) {
+                const bassMidi = STANDARD_OPEN_STRING_MIDI[bassString] + fingering[bassString] + capo;
+                [0, Math.max(1, chordBeats / 2)].filter((value, index, values) => value < chordBeats && values.indexOf(value) === index).forEach((beatOffset, pulseIndex) => {
                     events.push({
-                        midi: STANDARD_OPEN_STRING_MIDI[string.stringIndex] + string.fret + capo,
+                        midi: bassMidi,
                         pitchRatio,
-                        stringIndex: string.stringIndex,
-                        offset: (chordIndex * beatsPerChord + stroke.beat) * beatDuration + strumIndex * 0.012
+                        stringIndex: bassString,
+                        velocity: pulseIndex === 0 ? 0.62 : 0.38,
+                        duration: beatDuration * 0.9,
+                        offset: (beatCursor + beatOffset) * beatDuration - 0.04
                     });
                 });
-            });
+            }
+            beatCursor += chordBeats;
         });
         if (!events.length) throw new Error('В этой части есть аккорд без схемы аппликатуры.');
         await Promise.all([...new Set(events.map(event => event.stringIndex))].map(index => loadGuitarSample(index, context)));
-        const start = context.currentTime + 0.08;
+        const countInBeats = 2;
+        const countInDuration = countInBeats * beatDuration;
+        const countInStart = context.currentTime + 0.08;
+        scheduleCountInClick(context, countInStart, true);
+        scheduleCountInClick(context, countInStart + beatDuration, false);
+        const start = countInStart + countInDuration;
+        lessonPlaybackStartTime = start;
+        lessonPlaybackBeatDuration = beatDuration;
         events.forEach(event => { event.at = start + event.offset; });
-        lessonPlaybackNodes = await Promise.all(events.map(event => scheduleLessonTone(event.midi, event.at, 0.34, event.stringIndex, event.pitchRatio)));
+        lessonPlaybackNodes = await Promise.all(events.map(event => scheduleLessonTone(event.midi, event.at, event.duration || Math.max(0.65, beatDuration * 1.15), event.stringIndex, event.pitchRatio, event.velocity)));
         lessonPlaybackNodes = lessonPlaybackNodes.filter(Boolean);
         playLessonTrackButton.textContent = 'Остановить воспроизведение';
-        lessonStatus.textContent = `Играет весь раздел: ${chords.length} аккордов · ${selectedSongData.tempo} BPM · ${selectedSongData.meter} · учебная гитарная аранжировка.`;
+        playLessonTrackButton.disabled = false;
+        lessonLivePlayback.hidden = false;
+        lessonStatus.textContent = `Счёт на два удара, затем весь раздел целиком · ${Math.round(playbackTempo)} BPM · ${selectedSongData.meter}. Микрофон не засчитывает звучание сопровождения.`;
+        lockMicrophoneForPlayback('lesson-track', (countInDuration + beatCursor * beatDuration) * 1000 + 450, 'Играет учебное сопровождение — микрофон не засчитывает звук из динамика.');
+        lessonPlaybackVisualTimer = window.setInterval(updateLessonPlaybackVisuals, 60);
         const playbackNodes = lessonPlaybackNodes;
         lessonPlaybackTimer = window.setTimeout(() => {
             if (lessonPlaybackNodes === playbackNodes) stopLessonTrack();
-        }, chords.length * beatsPerChord * beatDuration * 1000 + 1000);
+        }, (countInDuration + beatCursor * beatDuration) * 1000 + 550);
     } catch (error) {
         stopLessonTrack();
         lessonStatus.textContent = error.message || 'Не удалось сыграть пример.';
@@ -962,9 +1205,33 @@ lessonSectionSelect.addEventListener('change', () => {
         renderLessonStep();
     }
 });
+lessonTempoSlider.addEventListener('input', () => {
+    if (selectedSongData) selectedSongData.trainingTempoPercent = Number(lessonTempoSlider.value);
+    updateLessonTempoLabel();
+});
 document.getElementById('lessonOpenSyncGuide').addEventListener('click', openSongGuide);
 listenTargetButton.addEventListener('click', playTargetNote);
 playLessonTrackButton.addEventListener('click', playLessonTrack);
+recordPerformanceButton.addEventListener('click', togglePerformanceRecording);
+playPerformanceButton.addEventListener('click', togglePerformancePlayback);
+performanceAudio.addEventListener('play', () => {
+    const durationMs = Number.isFinite(performanceAudio.duration) ? performanceAudio.duration * 1000 : 120000;
+    lockMicrophoneForPlayback('recording-playback', durationMs + 450, 'Идёт прослушивание записи — урок временно не засчитывает звук из динамика.');
+    playPerformanceButton.textContent = '⏸ Пауза записи';
+});
+performanceAudio.addEventListener('pause', () => {
+    unlockMicrophoneAfterPlayback('recording-playback', 400);
+    playPerformanceButton.textContent = '▶ Прослушать запись';
+});
+performanceAudio.addEventListener('ended', () => {
+    unlockMicrophoneAfterPlayback('recording-playback', 400);
+    playPerformanceButton.textContent = '▶ Прослушать запись';
+});
+performanceAudio.addEventListener('loadedmetadata', () => {
+    if (Number.isFinite(performanceAudio.duration)) {
+        performanceStatus.textContent = `Готово · ${Math.round(performanceAudio.duration)} сек · хранится только на устройстве`;
+    }
+});
 guideBack.addEventListener('click', () => showScreen('tunerScreen'));
 audioFile.addEventListener('change', () => {
     const file = audioFile.files?.[0];
@@ -1110,6 +1377,15 @@ function correctLessonOctave(samples, detectedFrequency, targetFrequency) {
 
 function analyzeMicrophone() {
     if (!analyser || !audioContext || !sampleBuffer) return;
+    if (performance.now() < microphoneIgnoreUntil) {
+        lessonCorrectFrames = 0;
+        if (lessonActive && !lessonStepPassed && microphonePlaybackLockOwner) {
+            lessonStatus.textContent = microphonePlaybackLockOwner.startsWith('recording-playback')
+                ? 'Идёт прослушивание записи — урок не засчитывает звук из динамика.'
+                : 'Слушай пример — микрофон сейчас не засчитывает звук из динамика.';
+        }
+        return;
+    }
     analyser.getFloatTimeDomainData(sampleBuffer);
     const result = estimatePitch(sampleBuffer, audioContext.sampleRate);
     if (!result.frequency) {
@@ -1218,6 +1494,7 @@ async function startMicrophone() {
 }
 
 function stopMicrophone() {
+    if (performanceRecorder?.state === 'recording') performanceRecorder.stop();
     if (analysisTimer !== null) {
         window.clearInterval(analysisTimer);
         analysisTimer = null;
@@ -1250,6 +1527,7 @@ window.addEventListener('pagehide', () => {
     stopMicrophone();
     stopLessonTrack();
     if (guideObjectUrl) URL.revokeObjectURL(guideObjectUrl);
+    if (performanceRecordingUrl) URL.revokeObjectURL(performanceRecordingUrl);
     if (referenceAudioContext?.state !== 'closed') referenceAudioContext?.close().catch(() => {});
 });
 renderSongs();
