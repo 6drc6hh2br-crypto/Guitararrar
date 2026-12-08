@@ -6,8 +6,8 @@ const tg = window.Telegram?.WebApp;
 if (tg) {
     tg.ready();
     tg.expand();
-    tg.setHeaderColor?.('#121117');
-    tg.setBackgroundColor?.('#121117');
+    tg.setHeaderColor?.('#0a0a0f');
+    tg.setBackgroundColor?.('#0a0a0f');
 }
 
 const songList = document.getElementById('songList');
