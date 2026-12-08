@@ -85,6 +85,8 @@ const lessonDetectedNote = document.getElementById('lessonDetectedNote');
 const lessonCentsReading = document.getElementById('lessonCentsReading');
 const lessonMeterNeedle = document.getElementById('lessonMeterNeedle');
 const lessonFrequencyLine = document.getElementById('lessonFrequencyLine');
+const lessonFrequencyPath = document.getElementById('lessonFrequencyPath');
+const lessonFrequencyHistory = [];
 const lessonPitchReadout = document.querySelector('.lesson-pitch-readout');
 const lessonChordName = document.getElementById('lessonChordName');
 const lessonNextChordPreview = document.getElementById('lessonNextChordPreview');
@@ -938,7 +940,8 @@ function buildLessonSteps(song) {
 function renderLessonStep() {
     lessonStatus.classList.remove('correct');
     lessonFrequencyLine?.setAttribute('data-state', 'waiting');
-    lessonFrequencyLine?.style.setProperty('--frequency-position', '50%');
+    lessonFrequencyHistory.length = 0;
+    lessonFrequencyPath?.setAttribute('d', 'M0 29 L220 29');
     const step = lessonSteps[lessonStepIndex];
     if (!step) {
         updateLessonFlow('done');
@@ -2219,6 +2222,9 @@ function analyzeMicrophone() {
         meterNeedle.style.left = '50%';
         lessonMeterNeedle.style.left = '50%';
         lessonFrequencyLine?.setAttribute('data-state', 'waiting');
+        lessonFrequencyHistory.push(0);
+        if (lessonFrequencyHistory.length > 42) lessonFrequencyHistory.shift();
+        if (lessonFrequencyPath) lessonFrequencyPath.setAttribute('d', lessonFrequencyHistory.map((value, index) => `${index ? 'L' : 'M'}${(index / 41) * 220} ${29 - value}`).join(' '));
         if (tuningCheckActive) {
             tuningCheckFrames = 0;
             tuningCheckStatus.textContent = `Жду ${6 - selectedStringIndex}-ю струну · ${midiToNote(getStringMidi(selectedSongData, selectedStringIndex))}. Сыграй только её.`;
@@ -2273,7 +2279,10 @@ function analyzeMicrophone() {
         : targetCents < 0 ? `Ниже на ${Math.round(Math.abs(targetCents))} центов` : `Выше на ${Math.round(targetCents)} центов`;
     lessonMeterNeedle.style.left = `${50 + Math.max(-48, Math.min(48, targetCents))}%`;
     if (lessonFrequencyLine) {
-        lessonFrequencyLine.style.setProperty('--frequency-position', `${50 + Math.max(-49, Math.min(49, targetCents))}%`);
+        const graphValue = Math.max(-25, Math.min(25, targetCents / 2));
+        lessonFrequencyHistory.push(graphValue);
+        if (lessonFrequencyHistory.length > 42) lessonFrequencyHistory.shift();
+        lessonFrequencyPath?.setAttribute('d', lessonFrequencyHistory.map((value, index) => `${index ? 'L' : 'M'}${(index / 41) * 220} ${29 - value}`).join(' '));
         lessonFrequencyLine.setAttribute('data-state', Math.abs(targetCents) <= 30 ? 'near' : 'wrong');
     }
     meterNeedle.dataset.inTune = String(Math.abs(targetCents) <= (lessonStep ? 30 : 5));
