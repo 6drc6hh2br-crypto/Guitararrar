@@ -3,17 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#1c1c1e">
+    <meta name="theme-color" content="#121117">
     <title>GuitarRU</title>
-    <link rel="stylesheet" href="style.css?v=live-lesson-studio-12">
+    <link rel="stylesheet" href="style.css?v=nightstage-redesign-13">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
     <main class="app-shell">
         <section id="songsScreen" class="screen songs-screen" aria-labelledby="songsHeading">
-            <header class="page-heading">
-                <div class="brand-mark" aria-hidden="true">G<span>R</span></div>
-                <h1 id="songsHeading">Песни</h1>
+            <header class="songs-masthead">
+                <div class="masthead-brand"><span class="brand-mark" aria-hidden="true">GR</span><span>PLAYBOOK <i>·</i> GUITARRU</span></div>
+                <div class="songs-heading-line"><div><span class="overline">ТВОЯ СЛЕДУЮЩАЯ ПЕСНЯ</span><h1 id="songsHeading">Выбери<br><em>и сыграй.</em></h1></div><span id="songCount" class="song-count">05<br><small>ТРЕКОВ</small></span></div>
             </header>
 
             <label class="search-box">
@@ -27,7 +27,7 @@
                 <button class="difficulty-filter" type="button" data-difficulty="intermediate" aria-pressed="false">Средние</button>
             </div>
 
-            <div class="list-caption">ПОПУЛЯРНЫЕ ПЕСНИ</div>
+            <div class="list-caption"><span>КАТАЛОГ</span><span>СЛОЖНОСТЬ · ТЕМП</span></div>
             <section id="musicPlayerPanel" class="music-player-panel" hidden aria-label="Плеер Яндекс Музыки">
                 <div class="music-player-heading"><strong id="musicPlayerTitle">Слушать оригинал</strong><button id="closeMusicPlayer" type="button" aria-label="Закрыть плеер">×</button></div>
                 <iframe id="musicPlayerFrame" title="Плеер Яндекс Музыки" allow="autoplay; encrypted-media" loading="lazy"></iframe>
@@ -36,34 +36,13 @@
             <p id="emptyState" class="empty-state" hidden>Ничего не найдено</p>
         </section>
 
-        <section id="tunerScreen" class="screen tuner-screen" aria-labelledby="tunerTitle" hidden>
+        <section id="tunerScreen" class="screen tuner-screen" aria-labelledby="selectedSong" hidden>
             <header class="tuner-header">
-                <div class="brand-lockup"><span class="brand-mark" aria-hidden="true">G<span>R</span></span><span class="brand-name">GuitarRU</span></div>
-                <label class="auto-control" for="autoTuneToggle">
-                    <span>АВТОМАТ.</span>
-                    <input id="autoTuneToggle" type="checkbox" checked>
-                    <span class="switch" aria-hidden="true"></span>
-                </label>
+                <button id="tunerBackButton" class="back-button tuner-back" type="button" aria-label="К списку песен">←</button>
+                <div class="tuner-song-heading"><span>СЕГОДНЯ ИГРАЕМ</span><h1 id="selectedSong">Выбери песню</h1><p id="songSetupText">E₂ A₂ D₃ G₃ B₃ E₄ · стандартный строй</p></div>
+                <label class="auto-control tuner-auto" for="autoTuneToggle"><input id="autoTuneToggle" type="checkbox" checked><span class="switch" aria-hidden="true"></span><span>АВТО</span></label>
             </header>
-
-            <button id="instrumentSelect" class="instrument-select" type="button">
-                <span>Гитара 6 струн <span class="chevron">›</span></span>
-                <small id="tuning">Стандартный строй</small>
-            </button>
-            <section class="song-setup-card" aria-label="Настройка гитары для песни">
-                <span class="guide-eyebrow">НАСТРОЙКА ДЛЯ ЭТОЙ ПЕСНИ</span>
-                <p id="songSetupText">Стандартный строй: E₂ A₂ D₃ G₃ B₃ E₄</p>
-                <div id="songTuningCheck" class="song-tuning-check" hidden>
-                    <div class="song-tuning-check-heading"><strong>Проверка строя</strong><span id="tuningCheckProgress">0 из 6</span></div>
-                    <div id="tuningCheckMeter" class="tuning-check-meter"><i></i></div>
-                    <div id="tuningStringChecklist" class="tuning-string-checklist" aria-label="Статус проверки каждой струны"></div>
-                    <p id="tuningCheckStatus" class="tuning-check-status">Сыграй только подсвеченную струну — тюнер сравнит её с нужной нотой.</p>
-                    <button id="tuningCheckButton" class="tuning-check-button" type="button">Проверить строй по звуку</button>
-                </div>
-                <label id="referenceAControl" class="reference-a-control" hidden>Эталон частоты A
-                    <select id="referenceASelect" aria-label="Эталонная частота ноты Ля"></select>
-                </label>
-            </section>
+            <button id="instrumentSelect" class="instrument-select" type="button"><span>6-СТРУННАЯ</span><small id="tuning">СТАНДАРТ E A D G B E</small></button>
 
             <div class="tuning-display" aria-label="Индикатор высоты ноты">
                 <div class="note-sign note-flat">♭</div>
@@ -122,18 +101,22 @@
                 <div id="stringTargets" class="string-targets" aria-label="Выбери струну"></div>
             </section>
 
+            <div class="tuning-checkline"><span id="tuningCheckProgress">0 / 6</span><div id="tuningCheckMeter"><i></i></div><span>СТРУН В СТРОЮ</span></div>
+            <p id="tuningCheckStatus" class="tuning-check-status" aria-live="polite">Сыграй подсвеченную струну — отмечу её прямо на гитаре.</p>
+
             <div class="tuner-readout" aria-live="polite">
                 <strong id="detectedNote">—</strong>
                 <span id="centsReading">Ожидаю звук</span>
             </div>
-            <p id="targetNote" class="target-note">Выбери песню или настрой любую струну</p>
-            <button id="micToggle" class="mic-toggle" type="button">Включить микрофон</button>
-            <button id="openGuideButton" class="open-guide-button primary-action" type="button" disabled>Начать live-урок по записи</button>
-            <button id="openSyncGuideButton" class="open-guide-button" type="button" disabled>Разучить аккорды без записи</button>
+            <p id="targetNote" class="target-note">Выбери струну или проверь весь строй</p>
+            <button id="micToggle" class="mic-toggle" type="button">Проверить строй по звуку</button>
+            <button id="openGuideButton" class="open-guide-button primary-action" type="button" disabled>Играть эту песню <span>↗</span></button>
+            <button id="openSyncGuideButton" class="open-guide-button" type="button" disabled hidden>Дополнительный разбор записи</button>
 
             <details class="tuning-details">
-                <summary id="selectedSong">Как настроить струну?</summary>
-                <p id="tuningNote">Выбери ноту у нужной струны на схеме. Индикатор покажет, натянуть струну или ослабить.</p>
+                <summary>Как настроить струну?</summary>
+                <p id="tuningNote">Сыграй подсвеченную струну. Если нота ниже цели — слегка подтяни колок; если выше — ослабь.</p>
+                <label id="referenceAControl" class="reference-a-control" hidden>Эталон A <select id="referenceASelect" aria-label="Эталонная частота ноты Ля"></select></label>
                 <a id="source" class="source" target="_blank" rel="noopener noreferrer" hidden>Источник строя</a>
             </details>
         </section>
@@ -307,16 +290,16 @@
         <button class="nav-item" type="button" data-screen="tunerScreen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 2v3M4.5 5.5l2 2M19.5 5.5l-2 2M12 13l4-3M12 21v1"></path></svg><span>Настройка</span>
         </button>
-        <button id="guideNav" class="nav-item" type="button" data-screen="guideScreen" aria-disabled="true">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 13h3v6H6a2 2 0 0 1-2-2zm16 0h-3v6h1a2 2 0 0 0 2-2z"></path><path d="M10 19h4"></path></svg><span>Live-урок</span>
+        <button id="guideNav" class="nav-item" type="button" data-screen="lessonScreen" aria-disabled="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V5l14 7-14 7Z"></path><path d="M9 10v4m4-2v.1"></path></svg><span>ИГРАТЬ</span>
         </button>
         <button class="nav-item" type="button" data-screen="toolsScreen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="M8 8v8M12 7v10M16 9v6"></path></svg><span>Инструменты</span>
         </button>
     </nav>
 
-    <script src="songs.js?v=live-lesson-studio-12"></script>
-    <script src="app.js?v=live-lesson-studio-12"></script>
+    <script src="songs.js?v=nightstage-redesign-13"></script>
+    <script src="app.js?v=nightstage-redesign-13"></script>
 </body>
 </html>
 
