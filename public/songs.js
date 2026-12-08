@@ -10,7 +10,7 @@ const SONGS = [
         difficultyLabel: 'Средняя',
         tuningName: 'Стандартный строй',
         notes: ['E', 'A', 'D', 'G', 'B', 'E'],
-        note: 'Строй Standard указан для опубликованной табовой версии.',
+        note: 'E A D G B E, без каподастра. Учебная аккордовая версия; вступительный рифф в точную табулатуру не превращён.',
         sourceLabel: 'Songparts: аранжировки и строй',
         sourceUrl: 'https://songparts.com/ru/songs/%D0%BA%D0%BE%D1%80%D0%BE%D0%BB%D1%8C-%D0%B8-%D1%88%D1%83%D1%82/%D0%BA%D1%83%D0%BA%D0%BB%D0%B0-%D0%BA%D0%BE%D0%BB%D0%B4%D1%83%D0%BD%D0%B0',
         guide: {
@@ -36,7 +36,9 @@ const SONGS = [
         difficultyLabel: 'Средняя',
         tuningName: 'Стандартный строй',
         notes: ['E', 'A', 'D', 'G', 'B', 'E'],
-        note: 'Строй Standard указан для опубликованной табовой версии.',
+        note: 'Струны остаются E A D G B E. Для близкого совпадения с архивной записью можно выбрать A≈425 Гц; точная высота конкретного мастера может отличаться.',
+        referenceOptions: [425, 440],
+        referenceAHz: 425,
         sourceLabel: 'Songparts: аранжировки и строй',
         sourceUrl: 'https://songparts.com/ru/songs/%D0%BA%D0%B8%D0%BD%D0%BE/%D0%B3%D1%80%D1%83%D0%BF%D0%BF%D0%B0-%D0%BA%D1%80%D0%BE%D0%B2%D0%B8',
         guide: {
@@ -46,7 +48,7 @@ const SONGS = [
             lessonChords: ['F#m', 'C#m', 'F#m', 'E'],
             sections: [
                 { name: 'Куплет · оригинальная тональность', chords: ['F#m', 'C#m', 'F#m', 'E'] },
-                { name: 'Куплет · каподастр 2, формы Em', chords: ['Em', 'Bm', 'Em', 'D'] },
+                { name: 'Куплет · каподастр 2, формы Em', chords: ['Em', 'Bm', 'Em', 'D'], capo: 2 },
                 { name: 'Припев', chords: ['F#m', 'C#m', 'Bm', 'E'] }
             ],
             chordSourceLabel: 'Аккорды и разбор песни',
@@ -61,17 +63,18 @@ const SONGS = [
         difficultyLabel: 'Средняя',
         tuningName: 'Стандартный строй',
         notes: ['E', 'A', 'D', 'G', 'B', 'E'],
-        note: 'Стандартный строй явно указан для аранжировки для шестиструнной гитары.',
+        note: 'Струны E A D G B E. Исходный припев в Bm играется без каподастра; удобная версия Am звучит в исходной высоте с каподастром на 2-м ладу.',
         sourceLabel: 'Табы и аккорды: аранжировка и строй',
         sourceUrl: 'https://donshar.ru/basta-medlyachok-taby-dlya-gitary/',
         guide: {
             section: 'Припев · учебный круг',
-            description: 'Учебная транспозиция припева в Am: Am → F → G → E → F → Dm → E. Исходный разбор дан в Bm: Bm → G → A → F# → G → Em → F#.',
-            chords: ['Am', 'F', 'G', 'E', 'F', 'Dm', 'E'],
-            lessonChords: ['Am', 'F', 'G', 'E', 'F', 'Dm', 'E'],
+            description: 'Выбери исходную тональность Bm без каподастра или удобные формы Am с каподастром на 2-м ладу: обе звучат в высоте оригинала.',
+            chords: ['Bm', 'G', 'A', 'F#', 'G', 'Em', 'F#'],
+            lessonChords: ['Bm', 'G', 'A', 'F#', 'G', 'Em', 'F#'],
             sections: [
-                { name: 'Припев · учебная тональность Am', chords: ['Am', 'F', 'G', 'E', 'F', 'Dm', 'E'] },
-                { name: 'Куплет · учебный круг', chords: ['Am', 'C', 'Em', 'Am'] }
+                { name: 'Припев · оригинал Bm, без каподастра', chords: ['Bm', 'G', 'A', 'F#', 'G', 'Em', 'F#'] },
+                { name: 'Припев · простые формы Am, каподастр 2', chords: ['Am', 'F', 'G', 'E', 'F', 'Dm', 'E'], capo: 2 },
+                { name: 'Куплет · учебный круг', chords: ['Am', 'C', 'Em', 'Am'], capo: 2 }
             ],
             chordSourceLabel: 'Аккорды и учебный разбор',
             chordSourceUrl: 'https://nagitaru.ru/medlyachok-basta-akkordyi/'
