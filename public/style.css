@@ -480,3 +480,146 @@ button { color: inherit; }
     .tuning-display { margin-right: -20px; margin-left: -20px; }
 }
 
+/* Live lesson studio: layered fretboard, clear coaching steps and focused recording dialog. */
+.lesson-screen {
+    position: relative;
+    padding-top: max(12px, env(safe-area-inset-top, 0px));
+    padding-bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+    background:
+        radial-gradient(ellipse at 50% 34%, rgba(19, 201, 157, .075), transparent 50%),
+        linear-gradient(180deg, rgba(255,255,255,.015), transparent 24%);
+}
+.lesson-screen .guide-header { margin-bottom: 12px; }
+.lesson-screen .guide-header h1 { font-size: clamp(22px, 6vw, 29px); letter-spacing: -.04em; }
+.lesson-screen .guide-song-title { margin-top: 3px; }
+.lesson-progress-card { margin-bottom: 10px; padding: 11px 13px; background: rgba(38,40,46,.78); border: 1px solid rgba(255,255,255,.045); border-radius: 14px; }
+.lesson-progress-copy { margin-bottom: 8px; font-size: 11px; }
+.lesson-progress-track { height: 5px; background: rgba(255,255,255,.09); }
+.lesson-progress-track span { background: linear-gradient(90deg, #07b98d, #39f0bc); box-shadow: 0 0 12px rgba(19,201,157,.45); }
+.lesson-flow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 0 0 12px; }
+.lesson-flow-step { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; border: 1px solid rgba(255,255,255,.065); border-radius: 11px; background: rgba(39,40,46,.68); color: #8d929c; font-size: 10px; font-weight: 650; transition: background .28s, color .28s, border-color .28s, transform .28s, box-shadow .28s; }
+.lesson-flow-step i { display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: rgba(255,255,255,.09); font-size: 9px; font-style: normal; }
+.lesson-flow-step.active { transform: translateY(-1px); border-color: rgba(19,201,157,.42); background: rgba(19,201,157,.12); color: #d7fff4; box-shadow: 0 4px 18px rgba(19,201,157,.1); }
+.lesson-flow-step.active i { background: #16c99f; color: #06271f; }
+.lesson-flow-step.done { border-color: rgba(19,201,157,.2); color: #6de7c2; }
+.lesson-flow-step.done i { background: rgba(19,201,157,.2); color: #6de7c2; }
+.lesson-pitch-readout { display: grid; justify-items: center; gap: 4px; width: min(100%, 250px); margin: 4px auto 3px; }
+.lesson-pitch-readout[hidden] { display: none; }
+.lesson-pitch-readout > strong { min-height: 23px; color: #f0fff9; font-size: 15px; font-weight: 720; font-variant-numeric: tabular-nums; }
+.lesson-pitch-readout > span { min-height: 15px; color: #8d9996; font-size: 10px; font-variant-numeric: tabular-nums; }
+.lesson-pitch-meter { position: relative; width: 100%; height: 5px; margin: 3px 0; overflow: visible; border-radius: 9px; background: linear-gradient(90deg, #ef727d, #eac16e 34%, #39d6a5 50%, #eac16e 66%, #ef727d); opacity: .8; }
+.lesson-pitch-meter b { position: absolute; left: 50%; top: -3px; width: 2px; height: 11px; background: rgba(255,255,255,.52); }
+.lesson-pitch-meter i { position: absolute; z-index: 1; left: 50%; top: -5px; width: 3px; height: 15px; border-radius: 4px; background: white; box-shadow: 0 0 8px rgba(255,255,255,.75); transform: translateX(-50%); transition: left .1s ease-out; }
+.lesson-finger-legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px 8px; max-width: 100%; padding: 2px 3px 5px; color: #80858e; font-size: 8px; }
+.lesson-finger-legend > span { width: 100%; color: #9da2aa; font-size: 9px; text-align: center; }
+.lesson-finger-legend i { display: inline-flex; align-items: center; gap: 3px; font-style: normal; }
+.lesson-finger-legend b { display: grid; place-items: center; width: 14px; height: 14px; border: 1px solid rgba(255,255,255,.1); border-radius: 50%; color: #e4e6eb; font-size: 8px; }
+.lesson-mode-switch { margin: 0 0 9px; background: rgba(39,40,46,.72); }
+.lesson-mode { min-height: 38px; font-size: 12px; }
+.lesson-mode.active { background: linear-gradient(135deg, #1be0aa, #10b88f); box-shadow: 0 4px 18px rgba(19,201,157,.2); }
+.lesson-settings { margin: 0 0 11px; border: 1px solid rgba(255,255,255,.06); border-radius: 12px; background: rgba(39,40,46,.48); }
+.lesson-settings summary { padding: 11px 13px; color: #adb1ba; font-size: 11px; font-weight: 650; list-style: none; cursor: pointer; }
+.lesson-settings summary::-webkit-details-marker { display: none; }
+.lesson-settings summary::after { content: '＋'; float: right; color: var(--accent); }
+.lesson-settings[open] summary::after { content: '−'; }
+.lesson-settings > .fragment-picker, .lesson-settings > .lesson-tempo-control { margin: 0 11px 10px; }
+.lesson-tempo-control { border-color: rgba(255,255,255,.06); }
+.lesson-note-card {
+    isolation: isolate;
+    min-height: 0;
+    gap: 5px;
+    padding: 16px 13px 10px;
+    border-color: rgba(255,255,255,.07);
+    background:
+        radial-gradient(ellipse at 50% 37%, rgba(24,222,170,.13), transparent 48%),
+        radial-gradient(ellipse at 50% 92%, rgba(183,94,49,.09), transparent 44%),
+        linear-gradient(155deg, #222329, #1b1c21 60%, #202126);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 17px 45px rgba(0,0,0,.2);
+}
+.lesson-note-card::before { position: absolute; z-index: -1; inset: -30%; background: conic-gradient(from 180deg at 50% 42%, transparent 0 28%, rgba(19,201,157,.045) 34%, transparent 43% 72%, rgba(209,130,79,.04) 78%, transparent 88%); content: ''; animation: lesson-ambient-turn 26s linear infinite; pointer-events: none; }
+.lesson-note-card::after { position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(110deg, transparent 20%, rgba(255,255,255,.025) 49%, transparent 65%); content: ''; transform: translateX(-120%); animation: lesson-sheen 8s ease-in-out infinite; pointer-events: none; }
+.lesson-note-card > * { position: relative; }
+.lesson-note-card .guide-eyebrow { color: #8ba29c; font-size: 9px; letter-spacing: .16em; }
+.lesson-target-note { margin-top: 2px; color: #effff9; font-size: clamp(42px, 13vw, 58px); font-weight: 760; letter-spacing: -.055em; text-shadow: 0 0 34px rgba(19,201,157,.21); animation: note-arrive .36s cubic-bezier(.2,.8,.2,1) both; }
+.lesson-target-position { color: #bec2c9; font-size: 12px; }
+.lesson-chord-line { margin-top: 8px; }
+.lesson-chord-line strong { color: #fff; font-size: 18px; }
+.lesson-chord-line .lesson-next-chord-preview { border: 1px solid rgba(255,255,255,.055); background: rgba(255,255,255,.045); }
+.lesson-chord-diagram { position: relative; width: min(100%, 390px); margin: 1px auto -3px; filter: drop-shadow(0 11px 21px rgba(0,0,0,.2)); }
+.lesson-chord-diagram svg { overflow: visible; }
+.lesson-chord-diagram .active-string-lane { fill: rgba(19,201,157,.11); stroke: rgba(84,255,209,.29); }
+.lesson-chord-diagram .chord-string-active { stroke: #43f0bf !important; stroke-width: 5 !important; filter: drop-shadow(0 0 5px rgba(19,201,157,.95)); animation: live-string-glow 1.4s ease-in-out infinite, live-string-vibrate .105s linear infinite alternate; transform-box: fill-box; transform-origin: center; }
+.lesson-chord-diagram .chord-string-passed { stroke: #50edbb !important; stroke-width: 4 !important; filter: drop-shadow(0 0 7px rgba(19,201,157,.56)); }
+.lesson-chord-diagram .lesson-finger-active { fill: #b6ffe9; stroke: #30e4b2; filter: drop-shadow(0 0 5px rgba(19,201,157,.8)); animation: finger-glow 1.25s ease-in-out infinite; }
+.lesson-string-progress { gap: 7px; margin-top: 1px; }
+.lesson-string-marker { width: 25px; height: 25px; background: rgba(255,255,255,.035); }
+.lesson-string-marker.current { color: #dbfff4; background: rgba(19,201,157,.11); box-shadow: 0 0 17px rgba(19,201,157,.38); }
+.lesson-string-marker.played { box-shadow: 0 0 12px rgba(19,201,157,.28); }
+.lesson-status { min-height: 0; margin: 10px 0 8px; padding: 11px 13px; border: 1px solid rgba(255,255,255,.035); background: rgba(39,40,46,.72); font-size: 12px; }
+.lesson-status.correct { border-color: rgba(19,201,157,.18); background: rgba(19,201,157,.11); }
+.lesson-actions { grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); gap: 8px; margin-bottom: 8px; }
+.lesson-actions .live-practice-button { display: flex; grid-column: 1 / -1; align-items: center; justify-content: center; gap: 10px; min-height: 49px; border: 1px solid rgba(19,201,157,.32); border-radius: 14px; background: linear-gradient(100deg, #0f7059, #144f42 72%, #193c35); color: #ecfff9; font-size: 13px; font-weight: 760; box-shadow: inset 0 1px rgba(255,255,255,.05), 0 8px 24px rgba(7,74,57,.2); transition: transform .16s, background .2s, box-shadow .2s; }
+.lesson-actions .live-practice-button span { padding: 4px 6px; border: 1px solid rgba(101,245,206,.24); border-radius: 6px; color: #75f3d0; font-size: 8px; letter-spacing: .12em; }
+.lesson-actions .live-practice-button.active { border-color: rgba(101,245,206,.55); background: linear-gradient(100deg, #0e9472, #0b765e); box-shadow: 0 0 22px rgba(19,201,157,.17), inset 0 1px rgba(255,255,255,.08); }
+.lesson-actions .live-practice-button:active { transform: scale(.985); }
+.lesson-actions .secondary-action { min-height: 48px; border-radius: 14px; background: rgba(43,45,51,.88); font-size: 12px; transition: transform .18s, border-color .18s, background .18s; }
+.lesson-actions .secondary-action:active { transform: scale(.975); border-color: rgba(19,201,157,.4); }
+.lesson-actions #playLessonTrackButton { border-color: rgba(19,201,157,.28); background: linear-gradient(135deg, rgba(19,201,157,.17), rgba(19,201,157,.06)); }
+.lesson-live-playback { grid-template-columns: 1fr 1fr; position: relative; overflow: hidden; border-color: rgba(19,201,157,.2); background: linear-gradient(115deg, rgba(12,75,60,.35), rgba(39,40,46,.9) 54%, rgba(26,28,32,.92)); box-shadow: inset 0 1px rgba(255,255,255,.035); }
+.lesson-live-playback > div:not(.lesson-playback-meter):first-child { grid-column: 1; }
+.lesson-live-playback > div:not(.lesson-playback-meter):nth-child(2) { grid-column: 2; justify-items: end; }
+.lesson-live-playback > div:nth-child(2) strong { font-size: 22px; color: #63efc4; text-shadow: 0 0 20px rgba(19,201,157,.28); }
+.lesson-beat-pips { display: flex; grid-column: 1 / -1; justify-content: center; gap: 7px; min-height: 8px; }
+.lesson-beat-pips i { display: block; width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.16); transition: transform .12s, background .12s, box-shadow .12s; }
+.lesson-beat-pips i.passed { background: rgba(19,201,157,.48); }
+.lesson-beat-pips i.current { transform: scale(1.55); background: #62f4ca; box-shadow: 0 0 11px rgba(19,201,157,.9); animation: beat-pop .24s cubic-bezier(.15,.8,.25,1); }
+.lesson-beat-pips i[hidden] { display: none; }
+.lesson-playback-meter { height: 4px; background: rgba(255,255,255,.08); }
+.lesson-playback-meter i { background: linear-gradient(90deg, #0dc494, #65f8d1); box-shadow: 0 0 10px rgba(19,201,157,.45); }
+.lesson-studio-launch { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0; padding: 12px 14px; border: 1px solid rgba(255,255,255,.055); border-radius: 15px; background: rgba(39,40,46,.56); }
+.lesson-studio-launch > div { display: grid; gap: 4px; }
+.lesson-studio-launch strong { font-size: 12px; }
+.lesson-studio-launch span { color: var(--muted); font-size: 10px; line-height: 1.35; }
+.lesson-studio-launch button { flex: 0 0 auto; min-height: 38px; padding: 0 12px; border: 1px solid rgba(19,201,157,.25); border-radius: 11px; background: rgba(19,201,157,.1); color: #65e9c2; font-size: 11px; font-weight: 700; }
+.lesson-studio-launch button b { padding-left: 5px; font-size: 13px; }
+.performance-dialog { width: min(440px, calc(100% - 28px)); max-width: 440px; padding: 0; overflow: visible; border: 1px solid rgba(255,255,255,.1); border-radius: 24px; background: transparent; color: var(--text); box-shadow: 0 28px 100px rgba(0,0,0,.58); }
+.performance-dialog::backdrop { background: rgba(7,8,11,.72); backdrop-filter: blur(9px); }
+.performance-dialog[open] { position: fixed; z-index: 200; inset: auto auto calc(82px + env(safe-area-inset-bottom, 0px)) 50%; width: min(440px, calc(100% - 24px)); margin: 0; transform: translateX(-50%); }
+.performance-dialog[open] { animation: dialog-rise .24s cubic-bezier(.2,.8,.2,1) both; }
+.performance-dialog-card { padding: 22px; border: 1px solid rgba(255,255,255,.06); border-radius: inherit; background: radial-gradient(ellipse at 85% 4%, rgba(19,201,157,.13), transparent 39%), #202126; }
+.performance-dialog-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.performance-dialog-top h2 { margin: 4px 0 0; font-size: 24px; letter-spacing: -.04em; }
+.performance-dialog-top > button { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(255,255,255,.08); color: #d8dbe0; font-size: 23px; }
+.performance-dialog-help { margin: 15px 0 18px; color: #a7abb4; font-size: 12px; line-height: 1.55; }
+.performance-dialog .performance-recorder { margin: 0; padding: 14px; background: rgba(255,255,255,.035); }
+.performance-dialog .performance-recorder-heading span { line-height: 1.5; }
+.performance-dialog .record-performance-button, .performance-dialog .secondary-action { min-height: 48px; }
+.performance-dialog .performance-recorder audio { height: 42px; }
+.lesson-next-button { width: 100%; max-width: none; margin-top: 8px; box-shadow: 0 9px 24px rgba(19,201,157,.15); transition: transform .15s, box-shadow .2s, filter .2s; }
+.lesson-next-button:not(:disabled) { background: linear-gradient(100deg, #1be1ab, #11bd91); animation: next-ready .8s ease-out both; }
+.lesson-next-button:not(:disabled):active { transform: scale(.985); }
+.lesson-next-button:disabled { border: 1px solid rgba(255,255,255,.05); background: rgba(42,44,50,.86); }
+.lesson-restart-button, .lesson-sync-link { min-height: 40px; }
+.lesson-note { padding: 0 6px; font-size: 10px; }
+@keyframes lesson-ambient-turn { to { transform: rotate(360deg); } }
+@keyframes lesson-sheen { 0%, 62%, 100% { transform: translateX(-120%); } 78% { transform: translateX(120%); } }
+@keyframes note-arrive { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes live-string-glow { 50% { filter: drop-shadow(0 0 10px rgba(19,201,157,1)); } }
+@keyframes live-string-vibrate { from { transform: rotate(-.14deg); } to { transform: rotate(.14deg); } }
+@keyframes finger-glow { 50% { filter: drop-shadow(0 0 10px rgba(19,201,157,.95)); } }
+@keyframes dialog-rise { from { opacity: 0; transform: translate(-50%, 12px) scale(.975); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@keyframes next-ready { from { box-shadow: 0 0 0 0 rgba(19,201,157,.38); } to { box-shadow: 0 9px 24px rgba(19,201,157,.15); } }
+@keyframes beat-pop { from { transform: scale(.8); } to { transform: scale(1.55); } }
+@media (max-width: 380px) {
+    .lesson-screen { padding-right: 14px; padding-left: 14px; }
+    .lesson-note-card { padding-right: 9px; padding-left: 9px; }
+    .lesson-flow-step { gap: 4px; font-size: 9px; }
+    .lesson-studio-launch { padding: 10px; }
+    .lesson-studio-launch button { padding: 0 9px; font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .lesson-note-card::before, .lesson-note-card::after, .lesson-target-note,
+    .lesson-chord-diagram .chord-string-active, .lesson-chord-diagram .lesson-finger-active,
+    .lesson-next-button:not(:disabled), .performance-dialog[open], .lesson-beat-pips i.current { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
+
