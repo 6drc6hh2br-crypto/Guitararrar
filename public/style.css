@@ -1120,7 +1120,7 @@ button { cursor:pointer; }
 .nav-item.active { background:transparent;color:var(--acid); }
 .nav-item.active::before { position:absolute;top:0;width:17px;height:2px;background:var(--acid);content:""; }
 .nav-item.active svg { transform:translateY(-1px);filter:none; }
-.nav-item[aria-disabled="true"] { opacity:.28; }
+.nav-item.active::before,.song-art::before,.song-art::after,.lesson-note-card::before,.lesson-note-card::after { pointer-events:none!important; }
 @keyframes string-pulse { to { opacity:.68; } }
 @keyframes peg-pulse { to { stroke-width:5; } }
 @keyframes beat-hit { 0% { transform:scaleY(1); } 45% { transform:scaleY(2.4); } 100% { transform:scaleY(1); } }
