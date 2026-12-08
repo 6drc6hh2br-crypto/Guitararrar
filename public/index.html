@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#1c1c1e">
     <title>GuitarRU</title>
-    <link rel="stylesheet" href="style.css?v=guitar-full-sections-6">
+    <link rel="stylesheet" href="style.css?v=guitar-live-lesson-7">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -143,30 +143,30 @@
             </div>
 
             <div class="lesson-mode-switch" role="group" aria-label="Режим урока">
-                <button class="lesson-mode active" type="button" data-mode="fragment" aria-pressed="true">Фрагментами</button>
-                <button class="lesson-mode" type="button" data-mode="note" aria-pressed="false">По нотам</button>
+                <button class="lesson-mode active" type="button" data-mode="note" aria-pressed="true">По одной струне</button>
+                <button class="lesson-mode" type="button" data-mode="fragment" aria-pressed="false">Аккордами</button>
             </div>
             <label class="fragment-picker">Часть песни
                 <select id="lessonSectionSelect" aria-label="Выбрать часть песни"></select>
             </label>
 
             <div class="lesson-note-card">
-                <span id="lessonCardEyebrow" class="guide-eyebrow">СЫГРАЙ ФРАГМЕНТ</span>
+                <span id="lessonCardEyebrow" class="guide-eyebrow">СЫГРАЙТЕ АККОРД ПО ОДНОЙ СТРУНЕ</span>
                 <strong id="lessonTargetNote" class="lesson-target-note">E2</strong>
                 <p id="lessonTargetPosition" class="lesson-target-position">6-я струна · открытая</p>
-                <div class="lesson-chord-line">Аккорд <strong id="lessonChordName">Am</strong></div>
-                <div id="lessonChordDiagram" class="lesson-chord-diagram" aria-label="Аппликатура аккорда"></div>
+                <div class="lesson-chord-line"><span>СЕЙЧАС</span> <strong id="lessonChordName">Am</strong><span id="lessonNextChordPreview" class="lesson-next-chord-preview">ДАЛЕЕ · C</span></div>
+                <div id="lessonChordDiagram" class="lesson-chord-diagram" aria-label="Гриф гитары с подсвеченной струной и аппликатурой"></div>
                 <div id="lessonStringProgress" class="lesson-string-progress" aria-label="Струны текущего аккорда"></div>
             </div>
 
-            <p id="lessonStatus" class="lesson-status" aria-live="polite">Нажми «Включить микрофон» и сыграй указанную ноту.</p>
+            <p id="lessonStatus" class="lesson-status" aria-live="polite">Включи микрофон: приложение будет слушать каждую струну и отмечать точные ноты.</p>
 
             <div class="lesson-actions">
-                <button id="listenTargetButton" class="secondary-action" type="button">Послушать ноту</button>
+                <button id="listenTargetButton" class="secondary-action" type="button">Послушать эту ноту</button>
                 <button id="playLessonTrackButton" class="secondary-action" type="button">Послушать часть целиком</button>
             </div>
             <button id="lessonMicToggle" class="mic-toggle" type="button">Включить микрофон</button>
-            <button id="lessonNextButton" class="lesson-next-button" type="button" disabled>Я сыграл этот аккорд</button>
+            <button id="lessonNextButton" class="lesson-next-button" type="button" disabled>Дальше</button>
             <button id="lessonRestartButton" class="lesson-restart-button" type="button">Начать сначала</button>
             <button id="lessonOpenSyncGuide" class="lesson-sync-link" type="button">Синхронизировать подсказки с записью</button>
             <p id="lessonModeHint" class="lesson-note">В режиме фрагментов отмечай аккорд после того, как сыграешь его. Переключись на ноты для проверки микрофоном.</p>
@@ -242,8 +242,8 @@
         </button>
     </nav>
 
-    <script src="songs.js?v=guitar-full-sections-6"></script>
-    <script src="app.js?v=guitar-full-sections-6"></script>
+    <script src="songs.js?v=guitar-live-lesson-7"></script>
+    <script src="app.js?v=guitar-live-lesson-7"></script>
 </body>
 </html>
 
