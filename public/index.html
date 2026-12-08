@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#1c1c1e">
     <title>GuitarRU</title>
-    <link rel="stylesheet" href="style.css?v=hotfix-fsharp-key">
+    <link rel="stylesheet" href="style.css?v=guitar-lessons-2">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -28,6 +28,10 @@
             </div>
 
             <div class="list-caption">ПОПУЛЯРНЫЕ ПЕСНИ</div>
+            <section id="musicPlayerPanel" class="music-player-panel" hidden aria-label="Плеер Яндекс Музыки">
+                <div class="music-player-heading"><strong id="musicPlayerTitle">Слушать оригинал</strong><button id="closeMusicPlayer" type="button" aria-label="Закрыть плеер">×</button></div>
+                <iframe id="musicPlayerFrame" title="Плеер Яндекс Музыки" allow="autoplay; encrypted-media" loading="lazy"></iframe>
+            </section>
             <section id="songList" class="song-list" aria-live="polite"></section>
             <p id="emptyState" class="empty-state" hidden>Ничего не найдено</p>
         </section>
@@ -131,8 +135,16 @@
                 <div class="lesson-progress-track"><span id="lessonProgressBar"></span></div>
             </div>
 
+            <div class="lesson-mode-switch" role="group" aria-label="Режим урока">
+                <button class="lesson-mode active" type="button" data-mode="fragment" aria-pressed="true">Фрагментами</button>
+                <button class="lesson-mode" type="button" data-mode="note" aria-pressed="false">По нотам</button>
+            </div>
+            <label class="fragment-picker">Часть песни
+                <select id="lessonSectionSelect" aria-label="Выбрать часть песни"></select>
+            </label>
+
             <div class="lesson-note-card">
-                <span class="guide-eyebrow">СЫГРАЙ ЭТУ НОТУ</span>
+                <span id="lessonCardEyebrow" class="guide-eyebrow">СЫГРАЙ ФРАГМЕНТ</span>
                 <strong id="lessonTargetNote" class="lesson-target-note">E2</strong>
                 <p id="lessonTargetPosition" class="lesson-target-position">6-я струна · открытая</p>
                 <div class="lesson-chord-line">Аккорд <strong id="lessonChordName">Am</strong></div>
@@ -143,13 +155,13 @@
 
             <div class="lesson-actions">
                 <button id="listenTargetButton" class="secondary-action" type="button">Послушать ноту</button>
-                <button id="playLessonTrackButton" class="secondary-action" type="button">Сыграть пример</button>
+                <button id="playLessonTrackButton" class="secondary-action" type="button">Послушать фрагмент</button>
             </div>
             <button id="lessonMicToggle" class="mic-toggle" type="button">Включить микрофон</button>
-            <button id="lessonNextButton" class="lesson-next-button" type="button" disabled>Сначала сыграй верную ноту</button>
+            <button id="lessonNextButton" class="lesson-next-button" type="button" disabled>Я сыграл этот аккорд</button>
             <button id="lessonRestartButton" class="lesson-restart-button" type="button">Начать сначала</button>
             <button id="lessonOpenSyncGuide" class="lesson-sync-link" type="button">Синхронизировать подсказки с записью</button>
-            <p class="lesson-note">Пример звучит синтезированными нотами. Микрофон сравнивает высоту сыгранной ноты с целью.</p>
+            <p id="lessonModeHint" class="lesson-note">В режиме фрагментов отмечай аккорд после того, как сыграешь его. Переключись на ноты для проверки микрофоном.</p>
         </section>
 
         <section id="guideScreen" class="screen guide-screen" aria-labelledby="guideHeading" hidden>
@@ -194,8 +206,16 @@
 
         <section id="toolsScreen" class="screen tools-screen" aria-labelledby="toolsHeading" hidden>
             <header class="page-heading"><h1 id="toolsHeading">Инструменты</h1></header>
-            <article class="tool-card"><span class="tool-icon">♩</span><div><h2>Хроматический тюнер</h2><p>Настрой любую ноту, даже в необычном строе.</p></div><span class="tool-arrow">›</span></article>
-            <article class="tool-card"><span class="tool-icon purple">♬</span><div><h2>Строй гитары</h2><p>Стандартный строй · E A D G B E</p></div><span class="tool-arrow">›</span></article>
+            <button id="toolTunerButton" class="tool-card" type="button"><span class="tool-icon">♩</span><div><h2>Хроматический тюнер</h2><p>Настрой любую ноту через микрофон.</p></div><span class="tool-arrow">›</span></button>
+            <article class="tool-card"><span class="tool-icon purple">♬</span><div><h2>Стандартный строй</h2><p>6 → 1 струна · E A D G B E</p></div></article>
+            <article class="tool-panel">
+                <h2>Метроном</h2>
+                <div class="metronome-readout"><strong id="tempoValue">80</strong><span>уд/мин</span></div>
+                <input id="tempoSlider" type="range" min="40" max="200" value="80" aria-label="Темп метронома">
+                <div class="metronome-actions"><button id="tempoDown" type="button" aria-label="Медленнее">−</button><button id="metronomeToggle" class="primary-action" type="button">Запустить</button><button id="tempoUp" type="button" aria-label="Быстрее">+</button></div>
+                <p id="metronomeBeat" aria-live="polite">Готов к отсчёту</p>
+            </article>
+            <article class="tool-panel chord-library"><h2>Библиотека аккордов</h2><div id="chordLibraryButtons" class="chord-library-buttons"></div><div id="chordLibraryDiagram" class="chord-diagram"></div></article>
         </section>
     </main>
 
@@ -214,8 +234,8 @@
         </button>
     </nav>
 
-    <script src="songs.js?v=hotfix-fsharp-key"></script>
-    <script src="app.js?v=hotfix-fsharp-key"></script>
+    <script src="songs.js?v=guitar-lessons-2"></script>
+    <script src="app.js?v=guitar-lessons-2"></script>
 </body>
 </html>
 
