@@ -79,6 +79,7 @@ const SONGS = [
     },
     {
         id: 'kino-zvezda-po-imeni-solntse',
+        yandexWidget: 'https://music.yandex.ru/iframe/#track/10030/38634573',
         artist: 'Кино',
         title: 'Звезда по имени Солнце',
         difficulty: 'beginner',
@@ -103,6 +104,7 @@ const SONGS = [
     },
     {
         id: 'kino-pachka-sigaret',
+        yandexWidget: 'https://music.yandex.ru/iframe/#track/5307396/38634578',
         artist: 'Кино',
         title: 'Пачка сигарет',
         difficulty: 'beginner',
