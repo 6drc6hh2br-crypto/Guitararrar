@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#1c1c1e">
     <title>GuitarRU</title>
-    <link rel="stylesheet" href="style.css?v=guitar-live-lesson-7">
+    <link rel="stylesheet" href="style.css?v=guitar-live-lesson-8">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -149,6 +149,10 @@
             <label class="fragment-picker">Часть песни
                 <select id="lessonSectionSelect" aria-label="Выбрать часть песни"></select>
             </label>
+            <section class="lesson-tempo-control" aria-label="Скорость учебного сопровождения">
+                <div><strong>Темп тренировки</strong><span id="lessonTempoValue">70% · — BPM</span></div>
+                <input id="lessonTempoSlider" type="range" min="50" max="100" value="70" aria-label="Скорость сопровождения">
+            </section>
 
             <div class="lesson-note-card">
                 <span id="lessonCardEyebrow" class="guide-eyebrow">СЫГРАЙТЕ АККОРД ПО ОДНОЙ СТРУНЕ</span>
@@ -165,6 +169,19 @@
                 <button id="listenTargetButton" class="secondary-action" type="button">Послушать эту ноту</button>
                 <button id="playLessonTrackButton" class="secondary-action" type="button">Послушать часть целиком</button>
             </div>
+            <section class="lesson-live-playback" id="lessonLivePlayback" hidden aria-live="polite">
+                <div><span>ТАКТ</span><strong id="lessonPlaybackBar">—</strong></div>
+                <div><span>СЕЙЧАС</span><strong id="lessonPlaybackChord">—</strong></div>
+                <div class="lesson-playback-meter"><i id="lessonPlaybackMeter"></i></div>
+            </section>
+            <section class="performance-recorder" aria-label="Запись своего исполнения">
+                <div class="performance-recorder-heading"><strong>Твоё исполнение</strong><span id="performanceStatus">Запись остаётся на этом устройстве · для минусовки используй наушники</span></div>
+                <div class="performance-recorder-actions">
+                    <button id="recordPerformanceButton" class="record-performance-button" type="button">● Записать</button>
+                    <button id="playPerformanceButton" class="secondary-action" type="button" disabled>▶ Прослушать запись</button>
+                </div>
+                <audio id="performanceAudio" controls hidden></audio>
+            </section>
             <button id="lessonMicToggle" class="mic-toggle" type="button">Включить микрофон</button>
             <button id="lessonNextButton" class="lesson-next-button" type="button" disabled>Дальше</button>
             <button id="lessonRestartButton" class="lesson-restart-button" type="button">Начать сначала</button>
@@ -242,8 +259,8 @@
         </button>
     </nav>
 
-    <script src="songs.js?v=guitar-live-lesson-7"></script>
-    <script src="app.js?v=guitar-live-lesson-7"></script>
+    <script src="songs.js?v=guitar-live-lesson-8"></script>
+    <script src="app.js?v=guitar-live-lesson-8"></script>
 </body>
 </html>
 
