@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#1c1c1e">
     <title>GuitarRU</title>
-    <link rel="stylesheet" href="style.css?v=song-tuning-check-10">
+    <link rel="stylesheet" href="style.css?v=live-audio-coach-11">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -128,8 +128,8 @@
             </div>
             <p id="targetNote" class="target-note">Выбери песню или настрой любую струну</p>
             <button id="micToggle" class="mic-toggle" type="button">Включить микрофон</button>
-            <button id="openGuideButton" class="open-guide-button primary-action" type="button" disabled>Начать урок</button>
-            <button id="openSyncGuideButton" class="open-guide-button" type="button" disabled>Синхронизировать с записью</button>
+            <button id="openGuideButton" class="open-guide-button primary-action" type="button" disabled>Начать live-урок по записи</button>
+            <button id="openSyncGuideButton" class="open-guide-button" type="button" disabled>Разучить аккорды без записи</button>
 
             <details class="tuning-details">
                 <summary id="selectedSong">Как настроить струну?</summary>
@@ -220,48 +220,72 @@
             <button id="lessonMicToggle" class="mic-toggle" type="button">Включить микрофон</button>
             <button id="lessonNextButton" class="lesson-next-button" type="button" disabled>Дальше</button>
             <button id="lessonRestartButton" class="lesson-restart-button" type="button">Начать сначала</button>
-            <button id="lessonOpenSyncGuide" class="lesson-sync-link" type="button">Синхронизировать подсказки с записью</button>
+            <button id="lessonOpenSyncGuide" class="lesson-sync-link" type="button">Перейти к live-уроку по записи</button>
             <p id="lessonModeHint" class="lesson-note">В режиме фрагментов отмечай аккорд после того, как сыграешь его. Переключись на ноты для проверки микрофоном.</p>
         </section>
 
         <section id="guideScreen" class="screen guide-screen" aria-labelledby="guideHeading" hidden>
             <header class="guide-header">
                 <button id="guideBack" class="back-button" type="button" aria-label="Назад к песне">‹</button>
-                <div><h1 id="guideHeading">Разбор песни</h1><p id="guideSongTitle" class="guide-song-title"></p></div>
+                <div><h1 id="guideHeading">Live-урок</h1><p id="guideSongTitle" class="guide-song-title"></p></div>
             </header>
-
-            <div class="guide-section-card">
-                <span class="guide-eyebrow">ФРАГМЕНТ</span>
-                <h2 id="guideSectionTitle">Вступление</h2>
-                <p id="guideDescription"></p>
-                <a id="guideSource" class="source" target="_blank" rel="noopener noreferrer">Аккорды и порядок</a>
-            </div>
 
             <label class="audio-picker" for="audioFile">
                 <span class="audio-picker-icon">♫</span>
-                <span><strong>Выбрать аудиофайл</strong><small id="audioFileName">Выбери запись песни на устройстве</small></span>
+                <span><strong>Выбрать запись песни</strong><small id="audioFileName">Добавь аудио с этого устройства</small></span>
                 <span class="tool-arrow">›</span>
             </label>
             <input id="audioFile" class="visually-hidden" type="file" accept="audio/*">
 
             <audio id="guideAudio" class="guide-audio" controls preload="metadata"></audio>
-            <p id="guideStatus" class="guide-status">Загрузи аудиофайл, чтобы начать синхронизацию.</p>
+            <label class="guide-headphones"><input id="guideHeadphonesToggle" type="checkbox"><span class="guide-headphones-mark">♫</span><span><strong>Я слушаю в наушниках</strong><small>Так микрофон не примет звук записи за твою гитару.</small></span></label>
+            <div class="guide-mic-row">
+                <button id="guideMicToggle" class="guide-mic-toggle" type="button">Включить прослушивание гитары</button>
+                <div class="guide-pitch-reading"><strong id="guideDetectedNote">—</strong><span id="guidePitchStatus">Микрофон выключен</span></div>
+            </div>
+
+            <section class="guide-timeline" aria-label="Позиция в записи">
+                <div class="guide-timeline-times"><span id="guideElapsed">0:00</span><strong id="guideSectionTitle">Сначала загрузи запись</strong><span id="guideDuration">0:00</span></div>
+                <div class="guide-timeline-rail"><i id="guideTimelineProgress"></i><div id="guideTimelineMarkers"></div></div>
+                <input id="guideScrubber" type="range" min="0" max="100" value="0" aria-label="Перемотка записи">
+            </section>
 
             <div class="chord-now-card">
                 <div class="chord-copy">
-                    <span class="guide-eyebrow">ИГРАЙ СЕЙЧАС</span>
+                    <span class="guide-eyebrow"><i class="guide-live-dot"></i> ИГРАЙ СЕЙЧАС</span>
                     <strong id="currentChord" class="current-chord">Dm</strong>
                     <span id="nextChord" class="next-chord">Следом: Gm</span>
+                    <span id="guideLiveInstruction" class="guide-live-instruction">Выбери запись, чтобы начать разбор</span>
                 </div>
                 <div id="chordDiagram" class="chord-diagram" aria-label="Аппликатура аккорда"></div>
             </div>
 
             <div id="chordSequence" class="chord-sequence" aria-label="Последовательность аккордов"></div>
-            <div class="sync-controls">
-                <button id="calibrateButton" class="calibrate-button" type="button" disabled>Начать разметку</button>
-                <button id="markChordButton" class="mark-chord-button" type="button" disabled>Следующий аккорд</button>
-            </div>
-            <p class="sync-help">Слушай запись и нажимай «Следующий аккорд» в момент смены. Временные метки сохранятся на этом устройстве для выбранного файла.</p>
+            <p id="guideStatus" class="guide-status" aria-live="polite">Шаг 1 · Выбери запись песни с устройства. Затем один раз отметь смены аккордов.</p>
+
+            <details id="guideCalibration" class="guide-calibration">
+                <summary><span>Настроить подсказки по времени</span><small id="guideCalibrationHint">Нужно один раз для каждой записи</small></summary>
+                <div class="guide-calibration-body">
+                    <p class="sync-help">Включи запись. Нажимай «Сменился аккорд» точно в момент, когда в песне начинается следующий аккорд. Метки сохранятся для этого аудиофайла.</p>
+                    <div class="sync-controls">
+                        <button id="calibrateButton" class="calibrate-button" type="button" disabled>Начать разметку</button>
+                        <button id="markChordButton" class="mark-chord-button" type="button" disabled>Сменился аккорд</button>
+                    </div>
+                </div>
+            </details>
+
+            <details class="guide-song-notes">
+                <summary>Порядок аккордов и источник</summary>
+                <div class="guide-section-card"><p id="guideDescription"></p><a id="guideSource" class="source" target="_blank" rel="noopener noreferrer">Аккорды и порядок</a></div>
+            </details>
+
+            <section id="guideReviewSummary" class="guide-review-summary" hidden aria-live="polite">
+                <span class="guide-eyebrow">ИТОГ ПРОХОЖДЕНИЯ</span>
+                <h2 id="guideReviewScore">Запись закончилась</h2>
+                <p id="guideReviewCaption"></p>
+                <ul id="guideReviewList"></ul>
+                <button id="guideReviewAgainButton" class="guide-review-again" type="button">Пройти ещё раз</button>
+            </section>
         </section>
 
         <section id="toolsScreen" class="screen tools-screen" aria-labelledby="toolsHeading" hidden>
@@ -287,15 +311,15 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 2v3M4.5 5.5l2 2M19.5 5.5l-2 2M12 13l4-3M12 21v1"></path></svg><span>Настройка</span>
         </button>
         <button id="guideNav" class="nav-item" type="button" data-screen="guideScreen" aria-disabled="true">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5c2.6-.8 5-.5 8 1.5 3-2 5.4-2.3 8-1.5v13c-2.6-.8-5-.5-8 1.5-3-2-5.4-2.3-8-1.5z"></path><path d="M12 7v13"></path></svg><span>Разбор</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 13h3v6H6a2 2 0 0 1-2-2zm16 0h-3v6h1a2 2 0 0 0 2-2z"></path><path d="M10 19h4"></path></svg><span>Live-урок</span>
         </button>
         <button class="nav-item" type="button" data-screen="toolsScreen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="M8 8v8M12 7v10M16 9v6"></path></svg><span>Инструменты</span>
         </button>
     </nav>
 
-    <script src="songs.js?v=song-tuning-check-10"></script>
-    <script src="app.js?v=song-tuning-check-10"></script>
+    <script src="songs.js?v=live-audio-coach-11"></script>
+    <script src="app.js?v=live-audio-coach-11"></script>
 </body>
 </html>
 
