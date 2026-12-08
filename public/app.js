@@ -1,4 +1,4 @@
-Warning: truncated output (original token count: 31065)
+Warning: truncated output (original token count: 31054)
 Total output lines: 2386
 
 const tg = window.Telegram?.WebApp;
@@ -345,9 +345,9 @@ function showScreen(screenId) {
 
 document.querySelectorAll('.nav-item').forEach(item => {
     item.addEventListener('click', () => {
-        if (item.getAttribute('aria-disabled') === 'true') return;
         if (item.dataset.screen === 'lessonScreen') {
             if (selectedSongData?.guide) startSongLesson(false, true);
+            else showScreen('songsScreen');
             return;
         }
         showScreen(item.dataset.screen);
@@ -557,7 +557,7 @@ function selectSong(song) {
     openSyncGuideButton.textContent = guideSongData ? 'Разбор записи' : 'Урок скоро появится';
     openSyncGuideButton.disabled = !guideSongData;
     openSyncGuideButton.hidden = true;
-    guideNav.setAttribute('aria-disabled', String(!guideSongData));
+    guideNav.removeAttribute('aria-disabled');
     autoTuneToggle.checked = true;
     renderStringTargets();
     renderTuningCheck();
@@ -1181,7 +1181,7 @@ async function togglePerformanceRecording() {
             playPerformanceButton.disabled = false;
             recordPerformanceButton.textContent = '● Записать ещё';
             recordPerformanceButton.classList.remove('recording');
-            perform…1065 tokens truncated…f (targetPlaybackTimer !== null) {
+            performanceStatus.textContent = `Готово · ${…1054 tokens truncated…f (targetPlaybackTimer !== null) {
         window.clearTimeout(targetPlaybackTimer);
         targetPlaybackTimer = null;
     }
