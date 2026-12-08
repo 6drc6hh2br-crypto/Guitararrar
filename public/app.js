@@ -848,9 +848,10 @@ async function playTargetNote() {
     if (!step || step.mode === 'fragment') return;
     try {
         const context = await getReferenceAudioContext();
-        const noteDuration = 1.5;
-        targetPlaybackNode = await scheduleLessonTone(step.midi, context.currentTime + 0.03, noteDuration, step.stringIndex, step.pitchRatio);
-        lockMicrophoneForPlayback('target-note', noteDuration * 1000, 'Слушай пример ноты — он не засчитывается как сыгранная струна.');
+        const sample = await loadGuitarSample(step.stringIndex, context);
+        const noteDuration = Math.min(1.5, sample.duration);
+        lockMicrophoneForPlayback('target-note', (noteDuration + 0.05) * 1000, 'Слушай пример ноты — он не засчитывается как сыгранная струна.');
+        targetPlaybackNode = await scheduleLessonTone(step.midi, context.currentTime + 0.05, noteDuration, step.stringIndex, step.pitchRatio);
         targetPlaybackTimer = window.setTimeout(() => {
             targetPlaybackTimer = null;
             targetPlaybackNode = null;
