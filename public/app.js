@@ -1203,7 +1203,7 @@ async function togglePerformancePlayback() {
     }
 }
 
-async function scheduleLessonTone(midi, startTime, duration = 0.3, stringIndex = null, pitchRatio = 1, velocity = 1) {
+async function scheduleLessonTone(midi, startTime, duration = 0.3, stringIndex = null, pitchRatio = 1, velocity = 1, openMidi = null) {
     const context = await getReferenceAudioContext();
     if (stringIndex !== null && guitarSampleKeys[stringIndex]) {
         let buffer;
@@ -1213,11 +1213,12 @@ async function scheduleLessonTone(midi, startTime, duration = 0.3, stringIndex =
             console.warn('Guitar sample unavailable, using synthesized fallback.', error);
             buffer = null;
         }
-        if (!buffer) return scheduleLessonTone(midi, startTime, duration, null, pitchRatio, velocity);
+        if (!buffer) return scheduleLessonTone(midi, startTime, duration, null, pitchRatio, velocity, openMidi);
         const player = context.createBufferSource();
         const gain = context.createGain();
         player.buffer = buffer;
-        player.playbackRate.setValueAtTime(2 ** ((midi - STANDARD_OPEN_STRING_MIDI[stringIndex]) / 12) * pitchRatio, startTime);
+        const baseMidi = openMidi ?? STANDARD_OPEN_STRING_MIDI[stringIndex];
+        player.playbackRate.setValueAtTime(2 ** ((midi - baseMidi) / 12) * pitchRatio, startTime);
         const noteDuration = Math.min(duration, buffer.duration);
         gain.gain.setValueAtTime(0.0001, startTime);
         gain.gain.linearRampToValueAtTime(0.72 * velocity, startTime + 0.006);
@@ -1262,7 +1263,7 @@ async function playTargetNote() {
         }
         const noteDuration = Math.min(1.5, sample?.duration || 1.1);
         lockMicrophoneForPlayback('target-note', (noteDuration + 0.05) * 1000, 'Слушай пример ноты — он не засчитывается как сыгранная струна.');
-        targetPlaybackNode = await scheduleLessonTone(step.midi, context.currentTime + 0.05, noteDuration, sample ? step.stringIndex : null, step.pitchRatio);
+        targetPlaybackNode = await scheduleLessonTone(step.midi, context.currentTime + 0.05, noteDuration, sample ? step.stringIndex : null, step.pitchRatio, 1, getStringMidi(selectedSongData, step.stringIndex));
         targetPlaybackTimer = window.setTimeout(() => {
             targetPlaybackTimer = null;
             targetPlaybackNode = null;
@@ -1532,7 +1533,7 @@ async function playLessonTrack() {
         lessonPlaybackStartTime = start;
         lessonPlaybackBeatDuration = beatDuration;
         events.forEach(event => { event.at = start + event.offset; });
-        lessonPlaybackNodes = await Promise.all(events.map(event => scheduleLessonTone(event.midi, event.at, event.duration || Math.max(0.65, beatDuration * 1.15), event.stringIndex, event.pitchRatio, event.velocity)));
+        lessonPlaybackNodes = await Promise.all(events.map(event => scheduleLessonTone(event.midi, event.at, event.duration || Math.max(0.65, beatDuration * 1.15), event.stringIndex, event.pitchRatio, event.velocity, getStringMidi(selectedSongData, event.stringIndex))));
         lessonPlaybackNodes = lessonPlaybackNodes.filter(Boolean);
         playLessonTrackButton.textContent = 'Остановить воспроизведение';
         playLessonTrackButton.disabled = false;
