@@ -62,9 +62,12 @@ const tempoDown = document.getElementById('tempoDown');
 const tempoUp = document.getElementById('tempoUp');
 const metronomeToggle = document.getElementById('metronomeToggle');
 const metronomeBeatLabel = document.getElementById('metronomeBeat');
+const songSetupText = document.getElementById('songSetupText');
+const referenceAControl = document.getElementById('referenceAControl');
+const referenceASelect = document.getElementById('referenceASelect');
 const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const STANDARD_OPEN_STRING_MIDI = [40, 45, 50, 55, 59, 64];
-const ANALYSIS_WINDOW_SIZE = 2048;
+const ANALYSIS_WINDOW_SIZE = 3072;
 
 let selectedSongData = null;
 let selectedDifficulty = 'all';
@@ -238,7 +241,16 @@ difficultyFilters.forEach(button => {
 });
 
 function getStringMidi(song, index) {
-    return song?.midi?.[index] ?? STANDARD_OPEN_STRING_MIDI[index];
+    if (song?.midi?.[index] !== undefined) return song.midi[index];
+    const note = song?.notes?.[index];
+    if (!note) return STANDARD_OPEN_STRING_MIDI[index];
+    const match = /^(C#|Db|D#|Eb|F#|Gb|G#|Ab|A#|Bb|[A-G])([0-8])?$/i.exec(note);
+    if (!match) return STANDARD_OPEN_STRING_MIDI[index];
+    const pitchClasses = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
+    const pitch = pitchClasses[match[1][0].toUpperCase() + match[1].slice(1)];
+    if (match[2]) return (Number(match[2]) + 1) * 12 + pitch;
+    const aroundStandard = Math.round((STANDARD_OPEN_STRING_MIDI[index] - pitch) / 12);
+    return pitch + aroundStandard * 12;
 }
 
 function midiToFrequency(midi) {
@@ -286,7 +298,7 @@ function renderStringTargets() {
 
 function updateTargetLabel() {
     const midi = getStringMidi(selectedSongData, selectedStringIndex);
-    const frequency = midiToFrequency(midi);
+    const frequency = midiToFrequency(midi) * ((selectedSongData?.referenceAHz || 440) / 440);
     targetNote.textContent = `${6 - selectedStringIndex}-я струна · цель ${midiToNote(midi)} · ${frequency.toFixed(1)} Гц`;
 }
 
@@ -297,6 +309,16 @@ function selectSong(song) {
     tuning.textContent = song.tuningName;
     selectedSong.textContent = `${song.artist} — ${song.title}`;
     tuningNote.textContent = song.note;
+    songSetupText.textContent = `${song.tuningName}: ${song.notes.map((note, index) => `${note}${Math.floor(getStringMidi(song, index) / 12) - 1}`).join('  ')} · ${song.defaultCapo ? `каподастр ${song.defaultCapo}-й лад` : 'без каподастра'}${song.referenceAHz ? ` · A≈${song.referenceAHz} Гц` : ''}`;
+    referenceAControl.hidden = !song.referenceOptions?.length;
+    referenceASelect.replaceChildren();
+    (song.referenceOptions || []).forEach(hz => {
+        const option = document.createElement('option');
+        option.value = String(hz);
+        option.textContent = `A = ${hz} Гц${hz === 425 ? ' · запись (примерно)' : ' · стандарт'}`;
+        referenceASelect.append(option);
+    });
+    referenceASelect.value = String(song.referenceAHz || 440);
     source.href = song.sourceUrl;
     source.textContent = song.sourceLabel;
     source.hidden = !song.sourceUrl;
@@ -324,6 +346,7 @@ const CHORD_FINGERINGS = {
     Em: [0, 2, 2, 0, 0, 0],
     F: [1, 3, 3, 2, 1, 1],
     'F#m': [2, 4, 4, 2, 2, 2],
+    'F#': [2, 4, 4, 3, 2, 2],
     G: [3, 2, 0, 0, 0, 3]
 };
 
@@ -423,9 +446,11 @@ function drawChord(name, target = chordDiagram) {
 
 function buildLessonSteps(song) {
     const section = song.guide.sections?.[Number(lessonSectionSelect.value)];
+    const capo = section?.capo ?? 0;
+    const pitchRatio = (song.referenceAHz || 440) / 440;
     const selectedChords = section?.chords || song.guide.lessonChords || song.guide.chords;
     if (lessonMode === 'fragment') {
-        return selectedChords.map((chord, index) => ({ chord, index, mode: 'fragment' }));
+        return selectedChords.map((chord, index) => ({ chord, index, capo, pitchRatio, mode: 'fragment' }));
     }
     const chords = selectedChords;
     const steps = [];
@@ -438,7 +463,9 @@ function buildLessonSteps(song) {
                 chord,
                 stringIndex,
                 fret,
-                midi: STANDARD_OPEN_STRING_MIDI[stringIndex] + fret
+                capo,
+                pitchRatio,
+                midi: STANDARD_OPEN_STRING_MIDI[stringIndex] + fret + capo
             });
         });
     });
@@ -470,7 +497,7 @@ function renderLessonStep() {
         lessonProgressBar.style.width = `${progress}%`;
         lessonCardEyebrow.textContent = 'СЫГРАЙ АККОРД';
         lessonTargetNote.textContent = step.chord;
-        lessonTargetPosition.textContent = 'Сыграй аккорд целиком, затем перейди дальше';
+        lessonTargetPosition.textContent = step.capo ? `Сыграй аккорд целиком · каподастр на ${step.capo}-м ладу` : 'Сыграй аккорд целиком, затем перейди дальше';
         lessonChordName.textContent = step.chord;
         drawChord(step.chord, document.getElementById('lessonChordDiagram'));
         lessonCorrectFrames = 0;
@@ -478,7 +505,7 @@ function renderLessonStep() {
         lessonNextButton.disabled = false;
         lessonNextButton.textContent = lessonStepIndex === total - 1 ? 'Завершить фрагмент' : 'Я сыграл · следующий аккорд';
         lessonStatus.classList.remove('correct');
-        lessonStatus.textContent = `Аккорд ${step.chord}. Схема показывает аппликатуру; после своего исполнения нажми кнопку.`;
+        lessonStatus.textContent = `Аккорд ${step.chord}${step.capo ? `; установи каподастр на ${step.capo}-м ладу` : ''}. Схема показывает аппликатуру; сыграй в своём темпе и нажми кнопку.`;
         listenTargetButton.hidden = true;
         lessonMicToggle.hidden = true;
         lessonModeHint.textContent = 'Этот режим ведёт по аккордам. Проверка полного аккорда микрофоном пока не включена; для проверки отдельной ноты выбери «По нотам». Звучит учебный гитарный семпл, не оригинальная фонограмма.';
@@ -493,7 +520,7 @@ function renderLessonStep() {
     lessonProgressPercent.textContent = `${progress}%`;
     lessonProgressBar.style.width = `${progress}%`;
     lessonTargetNote.textContent = midiToNote(step.midi);
-    lessonTargetPosition.textContent = `${6 - step.stringIndex}-я струна · ${fretLabel}`;
+    lessonTargetPosition.textContent = `${6 - step.stringIndex}-я струна · ${fretLabel}${step.capo ? ` · каподастр ${step.capo}-й лад` : ''}`;
     lessonChordName.textContent = step.chord;
     drawChord(step.chord, document.getElementById('lessonChordDiagram'));
     lessonCorrectFrames = 0;
@@ -501,8 +528,8 @@ function renderLessonStep() {
     lessonNextButton.disabled = true;
     lessonNextButton.textContent = 'Сначала сыграй верную ноту';
     lessonStatus.textContent = microphoneStream
-        ? `Сыграй ${6 - step.stringIndex}-ю струну на ${step.fret === 0 ? 'открытом звуке' : `${step.fret}-м ладу`}.`
-        : 'Нажми «Включить микрофон» и сыграй указанную ноту.';
+        ? `Не торопись: сыграй ${6 - step.stringIndex}-ю струну на ${step.fret === 0 ? 'открытом звуке' : `${step.fret}-м ладу`}. Прогресс сам не переключится.`
+        : 'Нажми «Включить микрофон», послушай пример и сыграй ноту в своём темпе.';
 }
 
 function startSongLesson() {
@@ -558,14 +585,14 @@ async function loadGuitarSample(stringIndex, context) {
     return guitarSamplePromises.get(key);
 }
 
-async function scheduleLessonTone(midi, startTime, duration = 0.3, stringIndex = null) {
+async function scheduleLessonTone(midi, startTime, duration = 0.3, stringIndex = null, pitchRatio = 1) {
     const context = await getReferenceAudioContext();
     if (stringIndex !== null && guitarSampleKeys[stringIndex]) {
         const buffer = await loadGuitarSample(stringIndex, context);
         const player = context.createBufferSource();
         const gain = context.createGain();
         player.buffer = buffer;
-        player.playbackRate.setValueAtTime(2 ** ((midi - STANDARD_OPEN_STRING_MIDI[stringIndex]) / 12), startTime);
+        player.playbackRate.setValueAtTime(2 ** ((midi - STANDARD_OPEN_STRING_MIDI[stringIndex]) / 12) * pitchRatio, startTime);
         gain.gain.setValueAtTime(0.82, startTime);
         gain.gain.setValueAtTime(0.82, Math.max(startTime, startTime + duration - 0.035));
         gain.gain.linearRampToValueAtTime(0.0001, startTime + duration);
@@ -594,7 +621,7 @@ async function playTargetNote() {
     if (!step || step.mode === 'fragment') return;
     try {
         const context = await getReferenceAudioContext();
-        await scheduleLessonTone(step.midi, context.currentTime + 0.03, 1.1, step.stringIndex);
+        await scheduleLessonTone(step.midi, context.currentTime + 0.03, 2.8, step.stringIndex, step.pitchRatio);
     } catch (error) {
         lessonStatus.textContent = error.message || 'Не удалось воспроизвести ноту.';
     }
@@ -622,21 +649,21 @@ async function playLessonTrack() {
             lessonSteps.forEach((step, chordIndex) => {
                 const fingering = CHORD_FINGERINGS[step.chord] || [];
                 fingering.forEach((fret, stringIndex) => {
-                    if (fret !== null) events.push({ midi: STANDARD_OPEN_STRING_MIDI[stringIndex] + fret, stringIndex, offset: chordIndex * chordSpacing + stringIndex * 0.027 });
+                    if (fret !== null) events.push({ midi: STANDARD_OPEN_STRING_MIDI[stringIndex] + fret + step.capo, pitchRatio: step.pitchRatio, stringIndex, offset: chordIndex * chordSpacing + stringIndex * 0.027 });
                 });
             });
         } else {
-            lessonSteps.forEach((step, index) => events.push({ midi: step.midi, stringIndex: step.stringIndex, offset: index * 0.34 }));
+            lessonSteps.forEach((step, index) => events.push({ midi: step.midi, pitchRatio: step.pitchRatio, stringIndex: step.stringIndex, offset: index * 0.85 }));
         }
         await Promise.all([...new Set(events.map(event => event.stringIndex))].map(index => loadGuitarSample(index, context)));
         const start = context.currentTime + 0.08;
         events.forEach(event => { event.at = start + event.offset; });
-        lessonPlaybackNodes = await Promise.all(events.map(event => scheduleLessonTone(event.midi, event.at, 0.68, event.stringIndex)));
+        lessonPlaybackNodes = await Promise.all(events.map(event => scheduleLessonTone(event.midi, event.at, 1.15, event.stringIndex, event.pitchRatio)));
         playLessonTrackButton.textContent = 'Остановить пример';
         const playbackNodes = lessonPlaybackNodes;
         window.setTimeout(() => {
             if (lessonPlaybackNodes === playbackNodes) stopLessonTrack();
-        }, lessonSteps.length * (lessonMode === 'fragment' ? 800 : 340) + 700);
+        }, lessonSteps.length * (lessonMode === 'fragment' ? 800 : 850) + 1400);
     } catch (error) {
         stopLessonTrack();
         lessonStatus.textContent = error.message || 'Не удалось сыграть пример.';
@@ -947,6 +974,27 @@ function estimatePitch(samples, sampleRate) {
     return { frequency: sampleRate / refinedLag, reason: null };
 }
 
+// YIN can lock to the second harmonic when the fundamental is weak. Only
+// correct an octave error when the lesson's expected fundamental is present.
+function correctLessonOctave(samples, detectedFrequency, targetFrequency) {
+    if (!targetFrequency || Math.abs(Math.abs(Math.log2(detectedFrequency / targetFrequency)) - 1) > 0.055) return detectedFrequency;
+    const magnitudeAt = frequency => {
+        const omega = (2 * Math.PI * frequency) / audioContext.sampleRate;
+        const coefficient = 2 * Math.cos(omega);
+        let previous = 0;
+        let previousPrevious = 0;
+        for (let index = 0; index < ANALYSIS_WINDOW_SIZE; index += 1) {
+            const current = samples[index] + coefficient * previous - previousPrevious;
+            previousPrevious = previous;
+            previous = current;
+        }
+        return Math.sqrt(Math.max(0, previous * previous + previousPrevious * previousPrevious - coefficient * previous * previousPrevious));
+    };
+    let targetFundamental = 0;
+    for (let cents = -35; cents <= 35; cents += 10) targetFundamental = Math.max(targetFundamental, magnitudeAt(targetFrequency * (2 ** (cents / 1200))));
+    return targetFundamental > magnitudeAt(detectedFrequency) * 0.035 ? targetFrequency : detectedFrequency;
+}
+
 function analyzeMicrophone() {
     if (!analyser || !audioContext || !sampleBuffer) return;
     analyser.getFloatTimeDomainData(sampleBuffer);
@@ -966,8 +1014,12 @@ function analyzeMicrophone() {
         return;
     }
 
-    const midi = 69 + (12 * Math.log2(result.frequency / 440));
     const lessonStep = lessonActive ? lessonSteps[lessonStepIndex] : null;
+    const targetMidi = lessonStep?.midi ?? getStringMidi(selectedSongData, selectedStringIndex);
+    const pitchRatio = lessonStep?.pitchRatio ?? ((selectedSongData?.referenceAHz || 440) / 440);
+    const targetFrequency = midiToFrequency(targetMidi) * pitchRatio;
+    const detectedFrequency = lessonStep ? correctLessonOctave(sampleBuffer, result.frequency, targetFrequency) : result.frequency;
+    const midi = 69 + (12 * Math.log2(detectedFrequency / 440));
     if (!lessonStep && autoTuneToggle.checked) {
         let closestString = 0;
         let closestDistance = Infinity;
@@ -984,9 +1036,7 @@ function analyzeMicrophone() {
         }
     }
 
-    const targetMidi = lessonStep?.midi ?? getStringMidi(selectedSongData, selectedStringIndex);
-    const targetFrequency = midiToFrequency(targetMidi);
-    const targetCents = 1200 * Math.log2(result.frequency / targetFrequency);
+    const targetCents = 1200 * Math.log2(detectedFrequency / targetFrequency);
     detectedNote.textContent = midiToNote(midi);
     if (Math.abs(targetCents) <= 5) centsReading.textContent = 'В строю';
     else if (targetCents < 0) centsReading.textContent = `Ниже цели на ${Math.round(Math.abs(targetCents))} центов`;
@@ -995,6 +1045,20 @@ function analyzeMicrophone() {
     meterNeedle.dataset.inTune = String(Math.abs(targetCents) <= (lessonStep ? 30 : 5));
     if (lessonStep) handleLessonPitch(targetCents, midi);
 }
+
+referenceASelect.addEventListener('change', () => {
+    if (!selectedSongData) return;
+    selectedSongData.referenceAHz = Number(referenceASelect.value);
+    const ratioText = selectedSongData.referenceAHz === 425 ? ' · A≈425 Гц, ориентир записи (примерно)' : ' · A=440 Гц, стандарт';
+    songSetupText.textContent = `${selectedSongData.tuningName}: ${selectedSongData.notes.map((note, index) => `${note}${Math.floor(getStringMidi(selectedSongData, index) / 12) - 1}`).join('  ')} · без каподастра${ratioText}`;
+    updateTargetLabel();
+    if (!document.getElementById('lessonScreen').hidden) {
+        lessonSteps = buildLessonSteps(selectedSongData);
+        lessonStepIndex = 0;
+        lessonActive = true;
+        renderLessonStep();
+    }
+});
 
 async function startMicrophone() {
     if (!navigator.mediaDevices?.getUserMedia) {
