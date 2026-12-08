@@ -36,6 +36,12 @@ button { color: inherit; }
 .screen { padding: 18px 20px 24px; }
 .screen[hidden], [hidden] { display: none !important; }
 
+.song-setup-card { margin: 12px 0 4px; padding: 13px 15px; background: var(--panel-bg); border: 1px solid var(--line); border-radius: 14px; }
+.song-setup-card .guide-eyebrow { font-size: 9px; }
+.song-setup-card p { margin: 6px 0 0; color: var(--text); font-size: 13px; line-height: 1.5; }
+.reference-a-control { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; color: var(--muted); font-size: 12px; }
+.reference-a-control select { min-height: 36px; padding: 6px 10px; background: #38393f; border: 1px solid var(--line); border-radius: 9px; color: var(--text); }
+
 .page-heading {
     display: flex;
     align-items: center;
