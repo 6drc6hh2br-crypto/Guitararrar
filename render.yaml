@@ -2,7 +2,5 @@ services:
   - type: web
     name: guitarru-miniapp
     runtime: static
-    plan: free
     buildCommand: echo "No build step required"
     staticPublishPath: ./public
-
