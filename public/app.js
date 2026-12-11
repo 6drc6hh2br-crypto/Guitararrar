@@ -141,6 +141,7 @@ let selectedStringIndex = 0;
 let selectedCapo = 0;
 let tuningCheckActive = false;
 let tuningCheckFrames = 0;
+let tunerInTuneFrames = 0;
 let tuningCheckDone = new Set();
 let tuningCheckAutoTuneBefore = true;
 let audioContext = null;
@@ -2201,6 +2202,7 @@ function analyzeMicrophone() {
     const result = estimatePitch(frame.samples, frame.sampleRate);
     const chroma = buildChromagram(frame.spectrum, frame.sampleRate);
     if (!result.frequency) {
+        tunerInTuneFrames = 0;
         window.GuitarTraining?.onAudioFrame({ midi: null, chroma, attack: frame.attack, rms: frame.rms, reason: result.reason });
         detectedNote.textContent = '—';
         centsReading.textContent = result.reason === 'quiet' ? 'Сыграй выбранную струну' : 'Сыграй одну струну чище';
@@ -2280,7 +2282,9 @@ function analyzeMicrophone() {
         lessonFrequencyPath?.setAttribute('d', lessonFrequencyHistory.map((value, index) => `${index ? 'L' : 'M'}${(index / 41) * 220} ${29 - value}`).join(' '));
         lessonFrequencyLine.setAttribute('data-state', Math.abs(targetCents) <= 30 ? 'near' : 'wrong');
     }
-    const tunerInTune = !lessonStep && Math.abs(targetCents) <= 5;
+    if (!lessonStep) tunerInTuneFrames = Math.abs(targetCents) <= 5 ? tunerInTuneFrames + 1 : 0;
+    else tunerInTuneFrames = 0;
+    const tunerInTune = !lessonStep && tunerInTuneFrames >= 3 && Math.abs(targetCents) <= 5;
     meterNeedle.dataset.inTune = String(lessonStep ? Math.abs(targetCents) <= 30 : tunerInTune);
     tuningDisplay.classList.toggle('in-tune', tunerInTune);
     document.querySelectorAll('.tuning-peg').forEach(peg => peg.classList.toggle('in-tune', tunerInTune && Number(peg.dataset.stringIndex) === selectedStringIndex));
