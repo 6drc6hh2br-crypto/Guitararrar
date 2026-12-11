@@ -1296,6 +1296,8 @@ async function playChordPreview(chord, { capo = 0, pitchRatio = 1 } = {}) {
     }
 }
 
+window.GuitarAudioPreview = playChordPreview;
+
 async function playTargetNote() {
     if (performanceRecorder?.state === 'recording') {
         lessonStatus.textContent = 'Сначала останови запись, потом включай пример.';

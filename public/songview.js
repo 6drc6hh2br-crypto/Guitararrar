@@ -22,6 +22,7 @@
     let nextClickTime = 0;
     let nextClickBeat = 0;
     let lastVisualBeat = -1;
+    let lastPreviewedChord = -1;
     let practiceStage = 'listen';
     const practiceStages = ['listen', 'chords', 'rhythm', 'together', 'full'];
 
@@ -102,6 +103,7 @@
         practiceStage = stage;
         updatePracticeStages();
         if (stage === 'listen' || stage === 'together' || stage === 'full') {
+            lastPreviewedChord = -1;
             if (!playing) play();
         } else {
             pause();
@@ -113,7 +115,7 @@
         pause();
         const section = currentSection();
         chords = fullSongMode ? sections.flatMap(item => item.chords || []) : [...(section.chords || [])];
-        chordIndex = 0; savedBeatPosition = 0; lastVisualBeat = -1;
+        chordIndex = 0; savedBeatPosition = 0; lastVisualBeat = -1; lastPreviewedChord = -1;
         $('#songSectionName').textContent = fullSongMode ? 'Вся песня' : section.name || `Часть ${sectionIndex + 1}`;
         $('#songSectionDescription').textContent = fullSongMode ? 'Части и деление на аккорды сохраняются в оригинальном порядке.' : section.description || 'Играй аккорды в указанном порядке под пульс песни.';
         $('#songSectionProgress').textContent = fullSongMode ? `${sections.length} частей` : `${sectionIndex + 1} / ${sections.length}`;
@@ -232,6 +234,14 @@
         frame = window.requestAnimationFrame(updatePlayback);
     }
 
+    function previewCurrentChord(index) {
+        if (!['together', 'full'].includes(practiceStage)) return;
+        const chord = chords[index];
+        if (!chord || index === lastPreviewedChord) return;
+        lastPreviewedChord = index;
+        window.GuitarAudioPreview?.(chord, { capo: currentSection().capo || 0 }).catch?.(() => {});
+    }
+
     function updatePosition(position) {
         const endBeat = chords.length * beatsPerChord();
         const bounded = Math.max(0, Math.min(position, endBeat));
@@ -239,6 +249,7 @@
         const nextChordIndex = Math.min(chords.length - 1, Math.floor(beat / beatsPerChord()));
         if (chords.length && nextChordIndex !== chordIndex) {
             chordIndex = nextChordIndex;
+            previewCurrentChord(chordIndex);
             const current = $('#songChordSequence').children[chordIndex];
             current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'center' });
         }
