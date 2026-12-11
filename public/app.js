@@ -1,4 +1,4 @@
-import { MicrophoneEngine, estimatePitch, correctLessonOctave, buildChromagram } from './audio.js?v=2026-12-11.9';
+import { MicrophoneEngine, estimatePitch, correctLessonOctave, buildChromagram } from './audio.js?v=2026-12-11.10';
 const tg = window.Telegram?.WebApp;
 
 if (tg) {
@@ -2325,7 +2325,11 @@ async function startMicrophone() {
     guideMicToggle.disabled = true;
     micStatus.textContent = 'Запрашиваю доступ к микрофону…';
     try {
+        // WebKit can route all WebAudio to the quiet receiver while the mic is active.
+        // Declare capture before getUserMedia and playback after it to keep sound on the loudspeaker.
+        setAudioSessionType('play-and-record');
         const input = await microphoneEngine.start();
+        setAudioSessionType('playback');
         microphoneStream = input.stream; audioContext = input.context; analyser = input.analyser; sampleBuffer = input.samples;
         analysisTimer = window.setInterval(analyzeMicrophone, 90);
         micToggle.textContent = tuningCheckActive ? 'Остановить настройку' : 'Выключить микрофон';
@@ -2366,6 +2370,7 @@ function stopMicrophone() {
         analysisTimer = null;
     }
     microphoneEngine.stop().catch(() => {});
+    setAudioSessionType('playback');
     microphoneStream = null; analyser = null; sampleBuffer = null; audioContext = null;
     micToggle.textContent = 'Включить микрофон';
     lessonMicToggle.textContent = 'Включить микрофон';
@@ -2375,6 +2380,12 @@ function stopMicrophone() {
     guidePitchStatus.textContent = 'Микрофон выключен';
     if (lessonActive && lessonMode === 'note' && !lessonStepPassed) updateLessonFlow('listen');
     resetReading();
+}
+
+function setAudioSessionType(type) {
+    const audioSession = navigator.audioSession;
+    if (!audioSession || typeof audioSession.type !== 'string') return;
+    try { audioSession.type = type; } catch (error) { console.debug('Audio session mode is not configurable here.', error); }
 }
 
 micToggle.addEventListener('click', () => {
