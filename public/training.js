@@ -7,7 +7,8 @@
     const SECTION_EXERCISES = [
         { id: 'chords', icon: '◉', title: 'Аккорды по струнам', subtitle: 'Поставь пальцы и сыграй ноты', action: 'chords' },
         { id: 'transitions', icon: '⇄', title: 'Переходы между аккордами', subtitle: 'Поймай аккорд и держи серию', action: 'transitions' },
-        { id: 'rhythm', icon: '♩', title: 'Ритм боя', subtitle: 'Играй под пульс метронома', action: 'rhythm' }
+        { id: 'rhythm', icon: '♩', title: 'Ритм боя', subtitle: 'Играй под пульс метронома', action: 'rhythm' },
+        { id: 'sections', icon: '▤', title: 'Репетиция частей', subtitle: 'Вступление, куплет и припев в своём темпе', action: 'sections' }
     ];
     let song = null;
     let currentSectionIndex = 0;
@@ -140,9 +141,9 @@
             }
             chapter.append(heading, chordList, exercises); return chapter;
         }));
-        const finalItem = { id: 'song', icon: '♫', title: 'Репетировать песню', subtitle: `${song.tempo || 80} BPM · аккорды и части песни` };
+        const finalItem = { id: 'song', icon: '♫', title: 'Играть песню целиком', subtitle: `${song.tempo || 80} BPM · все части подряд` };
         const finalStatus = progress.song ? 'done' : progress['song-started'] ? 'started' : 'new';
-        $('#courseFinalExercise').replaceChildren(makeExerciseCard(finalItem, exerciseNumber, finalStatus, () => launchCourseExercise('song', null)));
+        $('#courseFinalExercise').replaceChildren(makeExerciseCard(finalItem, exerciseNumber, finalStatus, () => launchCourseExercise('fullSong', null)));
     }
     function launchCourseExercise(action, sectionIndex) {
         currentSectionIndex = sectionIndex === null ? 0 : sectionIndex;
@@ -150,6 +151,12 @@
         const current = all[song.id] || {};
         current[sectionIndex === null ? `${action}-started` : `${progressKey(sectionIndex, action)}-started`] = true;
         all[song.id] = current; storeProgress(all);
+        if ((action === 'sections' || action === 'fullSong') && window.GuitarSongView) {
+            fillCourse();
+            if (action === 'fullSong') window.GuitarSongView.openFull(song);
+            else window.GuitarSongView.open(song, sectionIndex);
+            return;
+        }
         if (action === 'song' && window.GuitarSongView) {
             fillCourse(); window.GuitarSongView.open(song); return;
         }
@@ -164,7 +171,7 @@
     }
     function markSongSectionDone(sectionIndex) {
         const all = savedProgress();
-        const progress = { ...all[song.id], [`song-section-${sectionIndex}`]: true, 'song-started': true };
+        const progress = { ...all[song.id], [`song-section-${sectionIndex}`]: true, [progressKey(sectionIndex, 'sections')]: true, [`${progressKey(sectionIndex, 'sections')}-started`]: true, 'song-started': true };
         if (courseSections().every((_, index) => progress[`song-section-${index}`])) progress.song = true;
         all[song.id] = progress; storeProgress(all); fillCourse();
     }

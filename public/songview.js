@@ -7,6 +7,7 @@
     const LOOKAHEAD_SECONDS = 0.12;
     const DEFAULT_TEMPO_PERCENT = 70;
     let song = null;
+    let fullSongMode = false;
     let sections = [];
     let sectionIndex = 0;
     let chords = [];
@@ -38,19 +39,34 @@
 
     function selectSong(value) {
         pause();
+        fullSongMode = false;
         song = value;
         sections = song?.guide?.sections?.length ? song.guide.sections : song?.guide ? [{ name: song.guide.section || 'Аккордовая версия', description: song.guide.description, chords: song.guide.lessonChords || song.guide.chords || [] }] : [];
         sectionIndex = 0;
         $('#songTempoSlider').value = String(song?.trainingTempoPercent || DEFAULT_TEMPO_PERCENT);
     }
 
-    function open(value = song) {
+    function open(value = song, requestedSectionIndex = null) {
         if (value) selectSong(value);
         if (!song || !sections.length) return;
+        fullSongMode = false;
         const nextSectionIndex = sections.findIndex((_, index) => !sectionIsDone(index));
-        sectionIndex = nextSectionIndex >= 0 ? nextSectionIndex : 0;
+        sectionIndex = Number.isInteger(requestedSectionIndex) ? Math.max(0, Math.min(requestedSectionIndex, sections.length - 1)) : nextSectionIndex >= 0 ? nextSectionIndex : 0;
+        showPracticeScreen();
+    }
+
+    function openFull(value = song) {
+        if (value) selectSong(value);
+        if (!song || !sections.length) return;
+        fullSongMode = true;
+        sectionIndex = 0;
+        showPracticeScreen();
+    }
+
+    function showPracticeScreen() {
         $('#songPracticeTitle').textContent = song.title;
         $('#songPracticeArtist').textContent = song.artist;
+        $('#songPracticeScreen .course-kicker').textContent = fullSongMode ? 'ИГРАЕМ ПЕСНЮ ЦЕЛИКОМ' : 'РЕПЕТИЦИЯ ПЕСНИ';
         renderSection();
         window.GuitarTraining?.setSongPracticeStatus(false);
         window.GuitarRU?.showScreen('songPracticeScreen');
@@ -64,11 +80,12 @@
     function renderSection() {
         pause();
         const section = currentSection();
-        chords = [...(section.chords || [])];
+        chords = fullSongMode ? sections.flatMap(item => item.chords || []) : [...(section.chords || [])];
         chordIndex = 0; savedBeatPosition = 0; lastVisualBeat = -1;
-        $('#songSectionName').textContent = section.name || `Часть ${sectionIndex + 1}`;
-        $('#songSectionDescription').textContent = section.description || 'Играй аккорды в указанном порядке под пульс песни.';
-        $('#songSectionProgress').textContent = `${sectionIndex + 1} / ${sections.length}`;
+        $('#songSectionName').textContent = fullSongMode ? 'Вся песня' : section.name || `Часть ${sectionIndex + 1}`;
+        $('#songSectionDescription').textContent = fullSongMode ? 'Части и деление на аккорды сохраняются в оригинальном порядке.' : section.description || 'Играй аккорды в указанном порядке под пульс песни.';
+        $('#songSectionProgress').textContent = fullSongMode ? `${sections.length} частей` : `${sectionIndex + 1} / ${sections.length}`;
+        $('#songSectionTabs').style.display = fullSongMode ? 'none' : '';
         $('#songSectionTabs').replaceChildren(...sections.map((item, index) => {
             const button = document.createElement('button');
             button.type = 'button'; button.className = 'song-section-tab';
@@ -216,10 +233,16 @@
         pause();
         savedBeatPosition = chords.length * beatsPerChord();
         updatePosition(savedBeatPosition);
-        $('#songBeatState').textContent = 'ЧАСТЬ ПРОЙДЕНА';
-        $('#songPracticeHint').textContent = 'Отлично! Выбери следующую часть или повтори эту';
-        $('#songSectionTabs').children[sectionIndex]?.classList.add('done');
-        window.GuitarTraining?.markSongSectionDone(sectionIndex);
+        if (fullSongMode) {
+            $('#songBeatState').textContent = 'ПЕСНЯ ПРОЙДЕНА';
+            $('#songPracticeHint').textContent = 'Отлично! Ты сыграл песню целиком.';
+            sections.forEach((_, index) => window.GuitarTraining?.markSongSectionDone(index));
+        } else {
+            $('#songBeatState').textContent = 'ЧАСТЬ ПРОЙДЕНА';
+            $('#songPracticeHint').textContent = 'Отлично! Выбери следующую часть или повтори эту';
+            $('#songSectionTabs').children[sectionIndex]?.classList.add('done');
+            window.GuitarTraining?.markSongSectionDone(sectionIndex);
+        }
     }
 
     $('#songPracticeBack').addEventListener('click', close);
@@ -234,5 +257,5 @@
     document.addEventListener('visibilitychange', () => { if (document.hidden && playing) pause(); });
     window.addEventListener('pagehide', pause);
 
-    window.GuitarSongView = { selectSong, open, close };
+    window.GuitarSongView = { selectSong, open, openFull, close };
 })();
