@@ -1,10 +1,11 @@
 export const AUDIO_THRESHOLDS = Object.freeze({
-    minRms: 0.008,       // Reject room noise before pitch/chord analysis.
+    minRms: 0.008,       // Pluck threshold used to detect a fresh attack.
+    chordMinRms: 0.0045, // Keep soft phone pickups usable while ignoring near-silence.
     pitchMinRms: 0.0035, // Quiet treble strings can be much softer; YIN confidence still rejects unpitched noise.
     pitchConfidence: 0.16,
-    chordMatch: 0.72,    // Cosine similarity against the normalized chord template.
-    noteFloor: 0.22,     // A chord needs at least two audible template pitch classes.
-    chordFrames: 5,       // Require stable agreement across consecutive analysis frames.
+    chordMatch: 0.70,    // Slightly more tolerant of phone microphone frequency response.
+    noteFloor: 0.20,     // A chord needs at least two audible template pitch classes.
+    chordFrames: 4,      // Confirm stable agreement in about 100 ms.
     centsTolerance: 32,
     pluckAttackRatio: 1.3 // A fresh pluck can retrigger an identical pitch without counting ring-out frames.
 });

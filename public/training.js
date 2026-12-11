@@ -32,6 +32,9 @@
     let chordMatchFrames = 0;
     let chordDrillStarted = false;
     let stringPitchLatched = false;
+    let quietAudioSince = 0;
+    let chordMismatchSince = 0;
+    let lastSoundHintAt = 0;
     const audioDebugEnabled = new URLSearchParams(location.search).get('debug') === '1';
     $('#audioDebug').hidden = !audioDebugEnabled;
 
@@ -184,6 +187,7 @@
     function launchExercise(action) {
         sequence = [...chordsForSong()];
         chordIndex = 0; streak = 0; transitionComplete = false; chordMatchFrames = 0; chordDrillStarted = false; stringPitchLatched = false;
+        quietAudioSince = 0; chordMismatchSince = 0; lastSoundHintAt = 0;
         mode = action === 'rhythm' ? 'tempo' : 'free';
         $('#chordRail').replaceChildren();
         delete $('#chordRail').dataset.sequence;
@@ -353,21 +357,56 @@
         beatTimer = beatAnimation = 0;
         $('#beatPulse').classList.remove('running', 'tick');
     }
-    function checkChordPitch({ midi, chroma, attack }) {
+    function showSoundHint(message) {
+        const now = performance.now();
+        if (now - lastSoundHintAt < 2200) return;
+        lastSoundHintAt = now;
+        $('#transitionStatus').textContent = message;
+    }
+    function stableChordDetected(chroma, notes, rms) {
+        const thresholds = window.GuitarAudioAPI.thresholds;
+        const now = performance.now();
+        if (Number.isFinite(rms) && rms < thresholds.chordMinRms) {
+            chordMatchFrames = 0;
+            quietAudioSince ||= now;
+            if (now - quietAudioSince > 950) showSoundHint('Слишком тихо — поднеси телефон ближе и сыграй аккорд увереннее.');
+            return false;
+        }
+        quietAudioSince = 0;
+        const match = window.GuitarAudioAPI.scoreChord(chroma, notes);
+        const matched = match.score >= thresholds.chordMatch && match.activeNotes >= 2;
+        chordMatchFrames = matched ? chordMatchFrames + 1 : 0;
+        if (!matched) {
+            chordMismatchSince ||= now;
+            if (now - chordMismatchSince > 2600) showSoundHint('Не удалось разобрать аккорд — проверь аппликатуру и сыграй струны чище.');
+            return false;
+        }
+        chordMismatchSince = 0;
+        if (chordMatchFrames < thresholds.chordFrames) return false;
+        chordMatchFrames = 0;
+        return true;
+    }
+    function checkChordPitch({ midi, chroma, attack, rms, reason }) {
         if ($('#transitionScreen').hidden || transitionComplete) return;
         if (audioDebugEnabled && chroma) $('#audioDebug').textContent = chroma.map((value, pc) => `${['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][pc]} ${value.toFixed(2)}`).join('   ');
+        const exercise = $('#transitionScreen').dataset.exercise;
+        if (Number.isFinite(rms) && rms < window.GuitarAudioAPI.thresholds.chordMinRms) {
+            quietAudioSince ||= performance.now();
+            if (performance.now() - quietAudioSince > 950) showSoundHint('Пока тихо — сыграй струну громче или приблизь микрофон.');
+        } else quietAudioSince = 0;
+        if (reason === 'unclear' && Number.isFinite(rms) && rms >= window.GuitarAudioAPI.thresholds.chordMinRms && !Number.isFinite(midi)) {
+            showSoundHint(exercise === 'chords' && chordDrillStarted
+                ? 'Слышу шум — сыграй только одну струну и заглуши остальные.'
+                : 'Слышу шум — сыграй аккорд ровнее и заглуши лишние струны.');
+        }
         const chord = sequence[chordIndex]; if (!chord) return;
         const shape = window.GuitarChords?.requireShape(chord);
         if (!shape) { $('#transitionStatus').textContent = `Аппликатура аккорда ${chord} пока не добавлена`; return; }
         const frets = shape.frets;
         const capo = song?.guide?.sections?.[currentSectionIndex]?.capo || 0;
-        const exercise = $('#transitionScreen').dataset.exercise;
         if (exercise === 'chords' && !chordDrillStarted) {
             const notes = window.GuitarChords.midiNotes(chord, BASE_MIDI, capo);
-            const match = window.GuitarAudioAPI.scoreChord(chroma, notes);
-            chordMatchFrames = match.score >= window.GuitarAudioAPI.thresholds.chordMatch && match.activeNotes >= 2 ? chordMatchFrames + 1 : 0;
-            if (chordMatchFrames < window.GuitarAudioAPI.thresholds.chordFrames) return;
-            chordMatchFrames = 0;
+            if (!stableChordDetected(chroma, notes, rms)) return;
             chordDrillStarted = true;
             streak += 1;
             tgHaptic('success');
@@ -381,10 +420,8 @@
         if (exercise !== 'chords') {
             if (mode === 'tempo' && tempoChordPassed) return;
             const notes = window.GuitarChords.midiNotes(chord, BASE_MIDI, capo);
-            const match = window.GuitarAudioAPI.scoreChord(chroma, notes);
-            chordMatchFrames = match.score >= window.GuitarAudioAPI.thresholds.chordMatch && match.activeNotes >= 2 ? chordMatchFrames + 1 : 0;
-            if (chordMatchFrames < window.GuitarAudioAPI.thresholds.chordFrames) return;
-            chordMatchFrames = 0; passedStrings = new Set(frets.map((fret, index) => fret === null ? -1 : index).filter(index => index >= 0));
+            if (!stableChordDetected(chroma, notes, rms)) return;
+            passedStrings = new Set(frets.map((fret, index) => fret === null ? -1 : index).filter(index => index >= 0));
             const successMessage = `✓ Аккорд ${chord} распознан`;
             streak += 1; tgHaptic('success');
             if (mode === 'tempo') {
@@ -436,7 +473,7 @@
     }
     function nextChord() {
         $('#transitionChordName').classList.remove('chord-complete');
-        passedStrings = new Set(); chordMatchFrames = 0; stringPitchLatched = false; chordIndex += 1; $('#transitionNextButton').hidden = true;
+        passedStrings = new Set(); chordMatchFrames = 0; quietAudioSince = 0; chordMismatchSince = 0; stringPitchLatched = false; chordIndex += 1; $('#transitionNextButton').hidden = true;
         if (chordIndex >= sequence.length) finishExercise(); else renderTransition();
     }
     function finishExercise({ passed = true } = {}) {

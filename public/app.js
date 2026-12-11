@@ -1,4 +1,4 @@
-import { MicrophoneEngine, estimatePitch, correctLessonOctave, buildChromagram } from './audio.js?v=2026-12-11.10';
+import { MicrophoneEngine, estimatePitch, correctLessonOctave, buildChromagram } from './audio.js?v=2026-12-11.15';
 const tg = window.Telegram?.WebApp;
 
 if (tg) {
@@ -2201,7 +2201,7 @@ function analyzeMicrophone() {
     const result = estimatePitch(frame.samples, frame.sampleRate);
     const chroma = buildChromagram(frame.spectrum, frame.sampleRate);
     if (!result.frequency) {
-        window.GuitarTraining?.onAudioFrame({ midi: null, chroma, attack: frame.attack });
+        window.GuitarTraining?.onAudioFrame({ midi: null, chroma, attack: frame.attack, rms: frame.rms, reason: result.reason });
         detectedNote.textContent = '—';
         centsReading.textContent = result.reason === 'quiet' ? 'Сыграй выбранную струну' : 'Сыграй одну струну чище';
         lessonDetectedNote.textContent = '—';
@@ -2241,7 +2241,7 @@ function analyzeMicrophone() {
     const lessonTargetFrequency = lessonStep ? midiToFrequency(lessonStep.midi) * pitchRatio : 0;
     const detectedFrequency = lessonStep ? correctLessonOctave(sampleBuffer, result.frequency, lessonTargetFrequency, audioContext.sampleRate) : result.frequency;
     const midi = 69 + (12 * Math.log2(detectedFrequency / 440));
-    window.GuitarTraining?.onAudioFrame({ midi, chroma, attack: frame.attack });
+    window.GuitarTraining?.onAudioFrame({ midi, chroma, attack: frame.attack, rms: frame.rms, reason: result.reason });
     if (!lessonStep && autoTuneToggle.checked) {
         let closestString = 0;
         let closestDistance = Infinity;
