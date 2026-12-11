@@ -47,6 +47,8 @@
     function open(value = song) {
         if (value) selectSong(value);
         if (!song || !sections.length) return;
+        const nextSectionIndex = sections.findIndex((_, index) => !sectionIsDone(index));
+        sectionIndex = nextSectionIndex >= 0 ? nextSectionIndex : 0;
         $('#songPracticeTitle').textContent = song.title;
         $('#songPracticeArtist').textContent = song.artist;
         renderSection();
