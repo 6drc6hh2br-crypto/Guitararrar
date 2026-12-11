@@ -1544,3 +1544,19 @@ body:has(#songPracticeScreen:not([hidden])) .bottom-nav { display:none!important
 @media(max-height:720px) { .tuning-display { height:190px; }.tuner-high { top:10px; }.tuner-low { bottom:10px; } }
 @media(prefers-reduced-motion:reduce) { .meter-needle,.meter-needle::after,.tuner-in-tune-check,.tuner-restart-button { transition:none!important; } }
 @media(max-height:700px) { .transition-screen { gap:5px; }.chord-rail { min-height:135px; }.rail-chord { height:120px; }.rail-chord.current { height:136px; }.rail-diagram { height:72px; }.rail-diagram svg { height:66px; }.transition-chord-card { min-height:150px; }.transition-screen.string-mode .transition-diagram svg { max-height:34vh; } }
+
+.video-exercise-card { border-style:dashed; border-color:rgba(255,255,255,.12); background:linear-gradient(140deg,rgba(39,40,47,.88),rgba(25,26,30,.88)); }
+.video-exercise-card .exercise-icon { color:#d5d7dc; background:rgba(255,255,255,.07); font-size:14px; }
+.video-exercise-card .exercise-copy em { color:#9297a1; font-style:normal; }
+.video-exercise-card .exercise-arrow { color:#8d929c; }
+.course-video-dialog { width:min(420px,calc(100% - 28px)); max-width:420px; padding:0; border:1px solid rgba(255,255,255,.1); border-radius:22px; background:#202126; color:#f4f5f7; box-shadow:0 28px 90px rgba(0,0,0,.55); }
+.course-video-dialog::backdrop { background:rgba(6,7,10,.76); backdrop-filter:blur(8px); }
+.course-video-dialog[open] { animation:dialog-rise .24s cubic-bezier(.2,.8,.2,1) both; }
+.course-video-dialog-card { padding:14px; }
+.course-video-poster { display:grid; place-items:center; gap:9px; min-height:175px; border-radius:16px; background:radial-gradient(ellipse at 50% 80%,rgba(19,201,157,.2),transparent 44%),linear-gradient(135deg,#262a30,#121418); color:#aeb5bd; }
+.course-video-poster span { display:grid; place-items:center; width:52px; height:52px; border:1px solid rgba(19,201,157,.4); border-radius:50%; color:#13c99d; background:rgba(19,201,157,.12); font-size:18px; padding-left:3px; }
+.course-video-poster small { font-size:9px; font-weight:800; letter-spacing:.14em; }
+.course-video-dialog-copy { padding:18px 5px 14px; }
+.course-video-dialog-copy h2 { margin:5px 0 0; font-size:20px; line-height:1.25; }
+.course-video-dialog-copy p { margin:9px 0 0; color:#a7abb4; font-size:13px; line-height:1.5; }
+.course-video-close { width:100%; min-height:46px; border:1px solid rgba(19,201,157,.2); border-radius:14px; color:#dffbf2; background:rgba(19,201,157,.1); font:inherit; font-weight:750; }

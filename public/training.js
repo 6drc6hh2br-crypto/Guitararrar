@@ -66,6 +66,26 @@
         card.append(index, icon, copy, arrow); card.addEventListener('click', onClick);
         return card;
     }
+    function makeVideoCard(number, section) {
+        const card = document.createElement('button');
+        card.type = 'button'; card.className = 'exercise-card video-exercise-card';
+        const index = document.createElement('span'); index.className = 'exercise-index'; index.textContent = String(number).padStart(2, '0');
+        const icon = document.createElement('span'); icon.className = 'exercise-icon'; icon.textContent = '▶';
+        const copy = document.createElement('span'); copy.className = 'exercise-copy';
+        const title = document.createElement('strong'); title.textContent = 'Видеоразбор';
+        const subtitle = document.createElement('small'); subtitle.textContent = 'Посмотри разбор этой части песни';
+        const state = document.createElement('em'); state.textContent = 'Скоро появится';
+        copy.append(title, subtitle, state);
+        const arrow = document.createElement('span'); arrow.className = 'exercise-arrow'; arrow.textContent = '›';
+        card.append(index, icon, copy, arrow);
+        card.addEventListener('click', () => {
+            const dialog = $('#courseVideoDialog');
+            $('#courseVideoTitle').textContent = `${song.title} · ${section.name || 'видеоурок'}`;
+            $('#courseVideoDescription').textContent = 'Видеоурок для этой части готовится. Пока можно пройти упражнения и разобрать аппликатуры аккордов.';
+            if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
+        });
+        return card;
+    }
     function chordsForSong() {
         return song?.guide?.sections?.[currentSectionIndex]?.chords || song?.guide?.lessonChords || song?.guide?.chords || ['Em', 'C', 'G', 'D'];
     }
@@ -96,6 +116,7 @@
             const chordList = document.createElement('div'); chordList.className = 'course-chord-list chapter-chords';
             chordList.replaceChildren(...(section.chords || []).map(chord => { const chip = document.createElement('span'); chip.textContent = chord; return chip; }));
             const exercises = document.createElement('div'); exercises.className = 'exercise-list';
+            exercises.append(makeVideoCard(exerciseNumber++, section));
             for (const item of SECTION_EXERCISES) {
                 const status = exerciseDone(progress, sectionIndex, item.id) ? 'done' : exerciseStarted(progress, sectionIndex, item.id) ? 'started' : 'new';
                 exercises.append(makeExerciseCard(item, exerciseNumber++, status, () => launchCourseExercise(item.action, sectionIndex)));
@@ -389,7 +410,13 @@
         if (kind === 'success') h.notificationOccurred?.('success'); else h.impactOccurred?.('light');
     }
     function backToCourse() { stopBeat(); $('#transitionScreen').hidden = true; courseScreen.hidden = false; fillCourse(); }
+    function closeVideoDialog() {
+        const dialog = $('#courseVideoDialog');
+        if (typeof dialog.close === 'function') dialog.close(); else dialog.removeAttribute('open');
+    }
 
+    $('#courseVideoClose').addEventListener('click', closeVideoDialog);
+    $('#courseVideoDialog').addEventListener('click', event => { if (event.target === $('#courseVideoDialog')) closeVideoDialog(); });
     document.querySelector('[data-course-back]').addEventListener('click', () => { courseScreen.hidden = true; $('#songsScreen').hidden = false; });
     document.querySelector('[data-transition-back]').addEventListener('click', backToCourse);
     $('#transitionTunerButton').addEventListener('click', () => { $('#transitionScreen').hidden = true; $('#tunerScreen').hidden = false; });
