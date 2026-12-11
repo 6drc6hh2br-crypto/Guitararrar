@@ -1639,3 +1639,8 @@ body:has(#songPracticeScreen:not([hidden])) .bottom-nav { display:none!important
 .lessons-next-card span { color:#13c99d; font-size:9px; font-weight:850; letter-spacing:.12em; }
 .lessons-next-card strong { color:#f3f5f6; font-size:15px; }
 .lessons-next-card button { justify-self:start; min-height:38px; padding:0 14px; border:0; border-radius:12px; color:#062018; background:#53e6a3; font-weight:800; }
+
+.song-practice-stages { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; margin:4px 0 10px; }
+.song-practice-stages button { min-height:34px; padding:0 4px; border:1px solid rgba(255,255,255,.09); border-radius:10px; color:#8d949d; background:#1b1c21; font-size:9px; font-weight:750; }
+.song-practice-stages button.active { color:#062018; border-color:#53e6a3; background:#53e6a3; }
+.song-practice-stages button.done { color:#a5ead2; border-color:rgba(83,230,163,.35); }

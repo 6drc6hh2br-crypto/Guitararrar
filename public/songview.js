@@ -22,6 +22,8 @@
     let nextClickTime = 0;
     let nextClickBeat = 0;
     let lastVisualBeat = -1;
+    let practiceStage = 'listen';
+    const practiceStages = ['listen', 'chords', 'rhythm', 'together', 'full'];
 
     function currentSection() { return sections[sectionIndex] || {}; }
     function beatsPerChord() { return Math.max(1, Number(song?.beatsPerChord) || 4); }
@@ -66,8 +68,10 @@
     function showPracticeScreen() {
         $('#songPracticeTitle').textContent = song.title;
         $('#songPracticeArtist').textContent = song.artist;
+        practiceStage = fullSongMode ? 'full' : 'listen';
         $('#songPracticeScreen .course-kicker').textContent = fullSongMode ? 'ИГРАЕМ ПЕСНЮ ЦЕЛИКОМ' : 'РЕПЕТИЦИЯ ПЕСНИ';
         renderSection();
+        updatePracticeStages();
         window.GuitarTraining?.setSongPracticeStatus(false);
         window.GuitarRU?.showScreen('songPracticeScreen');
     }
@@ -75,6 +79,34 @@
     function close() {
         pause();
         window.GuitarRU?.showScreen('courseScreen');
+    }
+
+    function updatePracticeStages() {
+        document.querySelectorAll('[data-practice-stage]').forEach(button => {
+            const index = practiceStages.indexOf(button.dataset.practiceStage);
+            const current = practiceStages.indexOf(practiceStage);
+            button.classList.toggle('active', index === current);
+            button.classList.toggle('done', index < current);
+        });
+        const hints = {
+            listen: 'Послушай часть целиком и следи за аккордами.',
+            chords: 'Играй только смены аккордов под внутренний бой.',
+            rhythm: 'Следи за стрелками и отбивай рисунок боя.',
+            together: 'Играй аккорды и бой вместе на выбранном темпе.',
+            full: 'Полное исполнение: аккорды, бой и ритм.'
+        };
+        $('#songPracticeHint').textContent = hints[practiceStage];
+    }
+    function setPracticeStage(stage) {
+        if (!practiceStages.includes(stage)) return;
+        practiceStage = stage;
+        updatePracticeStages();
+        if (stage === 'listen' || stage === 'together' || stage === 'full') {
+            if (!playing) play();
+        } else {
+            pause();
+            $('#songPracticeHint').textContent = stage === 'chords' ? 'Теперь меняй аккорды по подсветке.' : 'Теперь отбивай бой по стрелкам.';
+        }
     }
 
     function renderSection() {
@@ -246,6 +278,7 @@
         }
     }
 
+    document.querySelectorAll('[data-practice-stage]').forEach(button => button.addEventListener('click', () => setPracticeStage(button.dataset.practiceStage)));
     $('#songPracticeBack').addEventListener('click', close);
     $('#songPlayToggle').addEventListener('click', () => playing ? pause() : play());
     $('#songRestartButton').addEventListener('click', restart);
