@@ -1,4 +1,4 @@
-import { MicrophoneEngine, estimatePitch, correctLessonOctave, buildChromagram } from './audio.js?v=2026-12-11.15';
+import { MicrophoneEngine, estimatePitch, correctLessonOctave, buildChromagram } from './audio.js?v=2026-12-11.16';
 const tg = window.Telegram?.WebApp;
 
 if (tg) {

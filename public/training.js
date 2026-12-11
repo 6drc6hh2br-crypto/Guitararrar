@@ -35,6 +35,7 @@
     let quietAudioSince = 0;
     let chordMismatchSince = 0;
     let lastSoundHintAt = 0;
+    let wrongPitchLatched = false;
     const audioDebugEnabled = new URLSearchParams(location.search).get('debug') === '1';
     $('#audioDebug').hidden = !audioDebugEnabled;
 
@@ -187,7 +188,7 @@
     function launchExercise(action) {
         sequence = [...chordsForSong()];
         chordIndex = 0; streak = 0; transitionComplete = false; chordMatchFrames = 0; chordDrillStarted = false; stringPitchLatched = false;
-        quietAudioSince = 0; chordMismatchSince = 0; lastSoundHintAt = 0;
+        quietAudioSince = 0; chordMismatchSince = 0; lastSoundHintAt = 0; wrongPitchLatched = false;
         mode = action === 'rhythm' ? 'tempo' : 'free';
         $('#chordRail').replaceChildren();
         delete $('#chordRail').dataset.sequence;
@@ -386,6 +387,16 @@
         chordMatchFrames = 0;
         return true;
     }
+    function showWrongNoteHint() {
+        if (wrongPitchLatched) return;
+        wrongPitchLatched = true;
+        stringPitchLatched = true;
+        streak = 0;
+        updateStreakUI();
+        $('#transitionStatus').textContent = 'Эта нота не входит в аккорд — проверь струну и аппликатуру.';
+        $('#transitionScreen').classList.add('wrong-flash');
+        setTimeout(() => $('#transitionScreen').classList.remove('wrong-flash'), 280);
+    }
     function checkChordPitch({ midi, chroma, attack, rms, reason }) {
         if ($('#transitionScreen').hidden || transitionComplete) return;
         if (audioDebugEnabled && chroma) $('#audioDebug').textContent = chroma.map((value, pc) => `${['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][pc]} ${value.toFixed(2)}`).join('   ');
@@ -438,15 +449,20 @@
             $('#chordRail').children[chordIndex]?.classList.add('passed');
             $('#transitionStatus').textContent = successMessage; return;
         }
-        if (attack) stringPitchLatched = false;
+        if (attack) { stringPitchLatched = false; wrongPitchLatched = false; }
         if (!Number.isFinite(midi)) { stringPitchLatched = false; return; }
         if (stringPitchLatched) return;
         const pitchClass = ((Math.round(midi) % 12) + 12) % 12;
         const candidates = frets.map((fret, index) => fret === null ? null : { index, midi: BASE_MIDI[index] + fret + capo }).filter(Boolean).filter(note => !passedStrings.has(note.index) && note.midi % 12 === pitchClass);
         const nearest = candidates.map(note => ({ ...note, targetMidi: note.midi + 12 * Math.round((midi - note.midi) / 12) })).sort((a, b) => Math.abs(midi - a.targetMidi) - Math.abs(midi - b.targetMidi))[0];
-        const cents = nearest ? window.GuitarAudioAPI.centsFromNearest(midi, candidates.map(note => note.midi)) : Infinity;
-        if (Math.abs(cents) > window.GuitarAudioAPI.thresholds.centsTolerance) return;
-        const target = nearest?.index ?? -1;
+        if (!nearest) {
+            const alreadyPassed = frets.some((fret, index) => fret !== null && passedStrings.has(index) && ((BASE_MIDI[index] + fret + capo) % 12) === pitchClass);
+            if (alreadyPassed) { stringPitchLatched = true; return; }
+            showWrongNoteHint(); return;
+        }
+        const cents = window.GuitarAudioAPI.centsFromNearest(midi, candidates.map(note => note.midi));
+        if (Math.abs(cents) > window.GuitarAudioAPI.thresholds.centsTolerance) { showWrongNoteHint(); return; }
+        const target = nearest.index;
         if (target < 0) {
             if (autoAdvance) $('#transitionStatus').textContent = 'Пока не совпало — сыграй следующую ноту аккорда';
             return;
@@ -473,7 +489,7 @@
     }
     function nextChord() {
         $('#transitionChordName').classList.remove('chord-complete');
-        passedStrings = new Set(); chordMatchFrames = 0; quietAudioSince = 0; chordMismatchSince = 0; stringPitchLatched = false; chordIndex += 1; $('#transitionNextButton').hidden = true;
+        passedStrings = new Set(); chordMatchFrames = 0; quietAudioSince = 0; chordMismatchSince = 0; stringPitchLatched = false; wrongPitchLatched = false; chordIndex += 1; $('#transitionNextButton').hidden = true;
         if (chordIndex >= sequence.length) finishExercise(); else renderTransition();
     }
     function finishExercise({ passed = true } = {}) {

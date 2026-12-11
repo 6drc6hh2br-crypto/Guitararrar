@@ -1574,3 +1574,7 @@ body:has(#songPracticeScreen:not([hidden])) .bottom-nav { display:none!important
 #listenChordButton,#playLibraryChordButton { border-color:rgba(19,201,157,.28); color:#dcfff4; background:rgba(19,201,157,.09); }
 .chord-library #playLibraryChordButton { width:100%; margin-top:10px; }
 .chord-preview-status { min-height:1em; margin:8px 2px 0; color:#98a29f; font-size:11px; line-height:1.4; }
+
+.transition-screen.wrong-flash .transition-chord-card { border-color:rgba(255,91,105,.78); box-shadow:0 0 28px rgba(255,72,92,.2); animation:wrongChordNudge .24s ease-out; }
+@keyframes wrongChordNudge { 25% { transform:translateX(-3px); } 75% { transform:translateX(3px); } }
+@media(prefers-reduced-motion:reduce) { .transition-screen.wrong-flash .transition-chord-card { animation:none; } }
