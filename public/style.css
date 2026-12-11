@@ -1454,6 +1454,7 @@ body:has(#transitionScreen:not([hidden])) .bottom-nav { display:none!important; 
 /* Tempo trainer: show a clear hit, a fading miss, and a brighter streak state. */
 .rail-chord.missed { opacity:.12!important; filter:grayscale(1); transform:scale(.76); }
 .rail-chord.tempo-hit { border-color:rgba(83,230,163,.85); box-shadow:0 0 26px rgba(83,230,163,.28); }
+.rail-chord.tempo-hit .rail-check { opacity:1; transform:scale(1); }
 .streak-badge.streak-hot { color:#ffd27b; border-color:rgba(255,177,71,.55); background:rgba(255,177,71,.16); box-shadow:0 0 22px rgba(255,177,71,.24); animation:streakGlow .65s ease-out; }
 @keyframes streakGlow { 50% { transform:scale(1.12); } }
 .transition-screen.tempo-mode .transition-progress>i { background:repeating-linear-gradient(90deg,#303139 0 calc(25% - 2px),#15161b calc(25% - 2px) 25%); }

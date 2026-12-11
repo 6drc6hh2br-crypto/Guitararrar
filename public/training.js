@@ -330,13 +330,14 @@
             if (!hit) {
                 $('#chordRail').children[previousIndex]?.classList.add('missed');
                 streak = 0; tempoMissedCount += 1;
+                updateStreakUI();
             }
             tempoChordPassed = false;
             chordIndex += 1;
             tempoBar += 1;
             if (chordIndex >= sequence.length) { finishExercise({ passed: tempoMissedCount === 0 }); return; }
             renderTransition();
-            $('#transitionStatus').textContent = hit ? '✓ Отлично! Следующий аккорд' : 'Аккорд пропущен — попробуй следующий';
+            $('#transitionStatus').textContent = hit ? '✓ Всё правильно сыграно. Продолжайте!' : 'Аккорд пропущен — попробуй следующий';
         }
     }
     function stopBeat() {
