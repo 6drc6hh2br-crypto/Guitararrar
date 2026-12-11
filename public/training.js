@@ -38,6 +38,7 @@
     let wrongPitchLatched = false;
     let rhythmTapHits = 0;
     let rhythmTapMisses = 0;
+    let rhythmTapTotal = 0;
     const audioDebugEnabled = new URLSearchParams(location.search).get('debug') === '1';
     $('#audioDebug').hidden = !audioDebugEnabled;
 
@@ -202,7 +203,7 @@
         sequence = [...chordsForSong()];
         if (singleChord) sequence = [singleChord];
         chordIndex = 0; streak = 0; transitionComplete = false; chordMatchFrames = 0; chordDrillStarted = false; stringPitchLatched = false;
-        quietAudioSince = 0; chordMismatchSince = 0; lastSoundHintAt = 0; wrongPitchLatched = false; rhythmTapHits = 0; rhythmTapMisses = 0;
+        quietAudioSince = 0; chordMismatchSince = 0; lastSoundHintAt = 0; wrongPitchLatched = false; rhythmTapHits = 0; rhythmTapMisses = 0; rhythmTapTotal = 0;
         mode = action === 'rhythm' ? 'tempo' : 'free';
         $('#chordRail').replaceChildren();
         delete $('#chordRail').dataset.sequence;
@@ -405,12 +406,14 @@
         const mark = [...document.querySelectorAll('#transitionStrumPattern [data-beat]')].find(item => Number(item.dataset.beat) === nearest.stroke?.beat);
         if (nearest.distance <= .23) {
             rhythmTapHits += 1;
+            rhythmTapTotal += 1;
             mark?.classList.add('tap-hit');
-            $('#transitionStatus').textContent = `✓ Удар ${nearest.stroke.up ? 'вверх' : 'вниз'} попал в ритм`;
+            $('#transitionStatus').textContent = `✓ Удар ${nearest.stroke.up ? 'вверх' : 'вниз'} попал в ритм · ${rhythmTapHits}/${rhythmTapTotal}`;
             tgHaptic('impact');
         } else {
             rhythmTapMisses += 1;
-            $('#transitionStatus').textContent = 'Мимо ритма — держи пульс метронома';
+            rhythmTapTotal += 1;
+            $('#transitionStatus').textContent = `Мимо ритма — ${rhythmTapHits}/${rhythmTapTotal}, держи пульс метронома`;
             $('#transitionScreen').classList.add('wrong-flash');
             setTimeout(() => $('#transitionScreen').classList.remove('wrong-flash'), 240);
         }
@@ -579,7 +582,9 @@
         $('#transitionProgressPercent').textContent = `${progressPercent}%`; $('#transitionProgressBar').style.width = `${progressPercent}%`;
         $('#transitionScreen').classList.toggle('exercise-passed', passed);
         $('#transitionScreen').classList.toggle('exercise-retry', !passed);
-        $('#transitionStatus').textContent = passed ? 'Упражнение пройдено! Отличная серия 🔥' : 'Есть пропуски — повтори упражнение, чтобы пройти его';
+        $('#transitionStatus').textContent = passed
+            ? $('#transitionScreen').dataset.exercise === 'rhythm' && rhythmTapTotal ? `Упражнение пройдено! Ритм: ${rhythmTapHits}/${rhythmTapTotal} 🔥` : 'Упражнение пройдено! Отличная серия 🔥'
+            : 'Есть пропуски — повтори упражнение, чтобы пройти его';
         $('#transitionChordName').textContent = passed ? '✓' : '↻'; $('#transitionChordName').classList.toggle('chord-complete', passed);
         $('#transitionNextButton').hidden = false; $('#transitionNextButton').textContent = passed ? 'К плану обучения' : 'Повторить';
         $('#transitionNextButton').onclick = passed
