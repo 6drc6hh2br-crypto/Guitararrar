@@ -351,7 +351,9 @@
             }
             if (chordIndex === sequence.length - 1) markExercise(exercise === 'song' ? 'song' : exercise === 'rhythm' ? 'rhythm' : 'transitions');
             if (autoAdvance) setTimeout(nextChord, 520); else { $('#transitionNextButton').hidden = false; $('#transitionNextButton').onclick = nextChord; }
-            renderTransition(); $('#transitionStatus').textContent = successMessage; return;
+            renderTransition();
+            $('#chordRail').children[chordIndex]?.classList.add('passed');
+            $('#transitionStatus').textContent = successMessage; return;
         }
         if (attack) stringPitchLatched = false;
         if (!Number.isFinite(midi)) { stringPitchLatched = false; return; }
@@ -378,6 +380,8 @@
         if (passedStrings.size === required.length) {
             $('#transitionStatus').textContent = `✓ Аккорд ${chord}!`;
             $('#transitionChordName').classList.add('chord-complete');
+            $('#chordRail').children[chordIndex]?.classList.add('passed');
+            tgHaptic('success');
             const exerciseId = exercise === 'chords' ? 'chords' : exercise === 'song' ? 'song' : exercise === 'rhythm' ? 'rhythm' : 'transitions';
             if (chordIndex === sequence.length - 1) markExercise(exerciseId);
             if (autoAdvance) setTimeout(nextChord, 520);

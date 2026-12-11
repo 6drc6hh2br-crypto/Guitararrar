@@ -1560,3 +1560,7 @@ body:has(#songPracticeScreen:not([hidden])) .bottom-nav { display:none!important
 .course-video-dialog-copy h2 { margin:5px 0 0; font-size:20px; line-height:1.25; }
 .course-video-dialog-copy p { margin:9px 0 0; color:#a7abb4; font-size:13px; line-height:1.5; }
 .course-video-close { width:100%; min-height:46px; border:1px solid rgba(19,201,157,.2); border-radius:14px; color:#dffbf2; background:rgba(19,201,157,.1); font:inherit; font-weight:750; }
+
+.rail-chord.current,.rail-chord.current.passed { opacity:1; }
+.rail-check { top:auto; right:auto; bottom:7px; left:50%; transform:translateX(-50%) scale(.55); }
+.rail-chord.passed .rail-check { transform:translateX(-50%) scale(1); }
