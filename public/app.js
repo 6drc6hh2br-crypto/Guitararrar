@@ -2138,13 +2138,30 @@ guideAudio.addEventListener('ended', () => {
 
 document.getElementById('toolTunerButton').addEventListener('click', () => showScreen('tunerScreen'));
 document.getElementById('lessonsChooseSong')?.addEventListener('click', () => showScreen('songsScreen'));
+const GENERAL_LESSONS = {
+    hold: ['Как держать гитару', 'Сядь ровно, положи корпус на правое бедро и не зажимай плечи. Левая рука должна свободно двигаться по грифу, а правая — лежать над струнами без напряжения.', 'theory'],
+    parts: ['Из чего состоит гитара', 'Корпус усиливает звук, гриф содержит лады, струны дают ноты, а колки помогают настроить инструмент. Номера струн считаются от тонкой первой к толстой шестой.', 'theory'],
+    strings: ['Струны и ноты', 'У каждой струны есть своя высота. Сначала настрой гитару, затем играй одну струну и слушай, чтобы звук был ровным и чистым.', 'tuner'],
+    chord: ['Что такое аккорд', 'Аккорд — это несколько нот, которые звучат вместе. На схеме вертикальные линии — струны, горизонтальные — лады, а цифры показывают пальцы.', 'theory'],
+    clean: ['Как сыграть чисто', 'Поставь пальцы кончиками, не касайся соседних струн и сыграй струны по одной. Если слышен дребезг, поставь палец ближе к металлическому порожку лада.', 'theory'],
+    sound: ['Как слушать себя', 'Не торопись. Сначала слушай, звучат ли все нужные струны, затем проверяй ритм и только потом увеличивай скорость.', 'tuner']
+};
 document.querySelectorAll('[data-general-lesson]').forEach(button => button.addEventListener('click', () => {
     const kind = button.dataset.generalLesson;
-    if (kind === 'theory') showScreen('theoryScreen');
-    else if (kind === 'strings') showScreen('tunerScreen');
+    if (GENERAL_LESSONS[kind]) {
+        const [title, body] = GENERAL_LESSONS[kind];
+        document.getElementById('lessonDetailTitle').textContent = title;
+        document.getElementById('lessonDetailBody').textContent = body;
+        document.getElementById('lessonDetailAction').onclick = () => {
+            document.getElementById('lessonDetailDialog').close?.();
+            showScreen(GENERAL_LESSONS[kind][2] === 'tuner' ? 'tunerScreen' : 'theoryScreen');
+        };
+        document.getElementById('lessonDetailDialog').showModal?.();
+    } else if (kind === 'theory') showScreen('theoryScreen');
     else if (kind === 'transitions') selectedSongData ? showScreen('courseScreen') : showScreen('songsScreen');
-    else showScreen('toolsScreen');
+    else if (kind === 'rhythm') showScreen('toolsScreen');
 }));
+document.getElementById('lessonDetailClose')?.addEventListener('click', () => document.getElementById('lessonDetailDialog').close?.());
 document.getElementById('theoryBack')?.addEventListener('click', () => showScreen('toolsScreen'));
 document.getElementById('toolTheoryButton')?.addEventListener('click', () => showScreen('theoryScreen'));
 

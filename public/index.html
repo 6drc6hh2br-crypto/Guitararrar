@@ -214,14 +214,34 @@
         <section id="lessonsScreen" class="screen lessons-screen" aria-labelledby="lessonsHeading" hidden>
             <header class="lessons-header"><div><span class="course-kicker">GUITARRU · БАЗА</span><h1 id="lessonsHeading">Уроки</h1><p>Освой навык, а потом примени его в песне</p></div></header>
             <div class="lessons-intro"><strong>С чего начать?</strong><span>Выбирай короткий урок и переходи к практике</span></div>
-            <div class="lesson-catalog">
-                <button class="lesson-catalog-card" type="button" data-general-lesson="theory"><span class="lesson-catalog-icon">⌘</span><span><strong>Аккорды с нуля</strong><small>Диаграммы, пальцы и открытые струны</small></span><i>›</i></button>
-                <button class="lesson-catalog-card" type="button" data-general-lesson="strings"><span class="lesson-catalog-icon">♬</span><span><strong>Струны и ноты</strong><small>Настройка и чистое звучание каждой струны</small></span><i>›</i></button>
-                <button class="lesson-catalog-card" type="button" data-general-lesson="transitions"><span class="lesson-catalog-icon">⇄</span><span><strong>Переходы</strong><small>Меняй аккорды без остановки</small></span><i>›</i></button>
-                <button class="lesson-catalog-card" type="button" data-general-lesson="rhythm"><span class="lesson-catalog-icon">♩</span><span><strong>Бой и ритм</strong><small>Удары вниз, вверх и метроном</small></span><i>›</i></button>
-            </div>
+            <section class="lesson-path">
+                <div class="lesson-path-heading"><span>ШАГ 1 · САМЫЕ ОСНОВЫ</span><small>Начни отсюда</small></div>
+                <div class="lesson-catalog">
+                    <button class="lesson-catalog-card" type="button" data-general-lesson="hold"><span class="lesson-catalog-icon">①</span><span><strong>Как держать гитару</strong><small>Посадка, положение корпуса и расслабленные руки</small></span><i>›</i></button>
+                    <button class="lesson-catalog-card" type="button" data-general-lesson="parts"><span class="lesson-catalog-icon">②</span><span><strong>Из чего состоит гитара</strong><small>Корпус, гриф, лады, струны и колки</small></span><i>›</i></button>
+                    <button class="lesson-catalog-card" type="button" data-general-lesson="strings"><span class="lesson-catalog-icon">③</span><span><strong>Струны и ноты</strong><small>Как называются струны и как понять, что звучит</small></span><i>›</i></button>
+                </div>
+            </section>
+            <section class="lesson-path">
+                <div class="lesson-path-heading"><span>ШАГ 2 · ПЕРВЫЕ АККОРДЫ</span><small>Поставь пальцы</small></div>
+                <div class="lesson-catalog">
+                    <button class="lesson-catalog-card" type="button" data-general-lesson="chord"><span class="lesson-catalog-icon">④</span><span><strong>Что такое аккорд</strong><small>Несколько нот одновременно и как читать схему</small></span><i>›</i></button>
+                    <button class="lesson-catalog-card" type="button" data-general-lesson="theory"><span class="lesson-catalog-icon">⑤</span><span><strong>Первые аккорды</strong><small>Am, C, Dm, Em и расположение пальцев</small></span><i>›</i></button>
+                    <button class="lesson-catalog-card" type="button" data-general-lesson="clean"><span class="lesson-catalog-icon">⑥</span><span><strong>Как сыграть чисто</strong><small>Проверяем каждую струну и убираем дребезг</small></span><i>›</i></button>
+                </div>
+            </section>
+            <section class="lesson-path">
+                <div class="lesson-path-heading"><span>ШАГ 3 · РИТМ И ИГРА</span><small>Собери всё вместе</small></div>
+                <div class="lesson-catalog">
+                    <button class="lesson-catalog-card" type="button" data-general-lesson="transitions"><span class="lesson-catalog-icon">⑦</span><span><strong>Переходы между аккордами</strong><small>Меняем форму без остановки правой руки</small></span><i>›</i></button>
+                    <button class="lesson-catalog-card" type="button" data-general-lesson="rhythm"><span class="lesson-catalog-icon">⑧</span><span><strong>Бой и ритм</strong><small>Удары вниз, вверх, паузы и счёт 1–2–3–4</small></span><i>›</i></button>
+                    <button class="lesson-catalog-card" type="button" data-general-lesson="sound"><span class="lesson-catalog-icon">⑨</span><span><strong>Как слушать себя</strong><small>Громкость, темп и контроль ошибок</small></span><i>›</i></button>
+                </div>
+            </section>
             <section class="lessons-next-card"><span>ГОТОВ ИГРАТЬ ПЕСНЮ?</span><strong>Выбери трек и пройди его курс</strong><button id="lessonsChooseSong" type="button">Открыть песни</button></section>
         </section>
+
+        <dialog id="lessonDetailDialog" class="lesson-detail-dialog"><div class="lesson-detail-card"><button id="lessonDetailClose" class="course-video-close" type="button">Закрыть</button><span class="course-kicker">УРОК ДЛЯ НОВИЧКА</span><h2 id="lessonDetailTitle"></h2><p id="lessonDetailBody"></p><button id="lessonDetailAction" class="primary-action" type="button">Начать практику</button></div></dialog>
 
         <section id="courseScreen" class="screen course-screen" aria-labelledby="courseTitle" hidden>
             <header class="course-header"><button class="back-button" type="button" data-course-back aria-label="К песням">‹</button><div><span class="course-kicker">ТВОЙ ПЛАН ОБУЧЕНИЯ</span><h1 id="courseTitle">Песня</h1><p id="courseArtist"></p></div></header>
