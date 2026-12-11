@@ -211,6 +211,18 @@
             <p id="lessonModeHint" class="lesson-note">В режиме фрагментов отмечай аккорд после того, как сыграешь его. Переключись на ноты для проверки микрофоном.</p>
         </section>
 
+        <section id="lessonsScreen" class="screen lessons-screen" aria-labelledby="lessonsHeading" hidden>
+            <header class="lessons-header"><div><span class="course-kicker">GUITARRU · БАЗА</span><h1 id="lessonsHeading">Уроки</h1><p>Освой навык, а потом примени его в песне</p></div></header>
+            <div class="lessons-intro"><strong>С чего начать?</strong><span>Выбирай короткий урок и переходи к практике</span></div>
+            <div class="lesson-catalog">
+                <button class="lesson-catalog-card" type="button" data-general-lesson="theory"><span class="lesson-catalog-icon">⌘</span><span><strong>Аккорды с нуля</strong><small>Диаграммы, пальцы и открытые струны</small></span><i>›</i></button>
+                <button class="lesson-catalog-card" type="button" data-general-lesson="strings"><span class="lesson-catalog-icon">♬</span><span><strong>Струны и ноты</strong><small>Настройка и чистое звучание каждой струны</small></span><i>›</i></button>
+                <button class="lesson-catalog-card" type="button" data-general-lesson="transitions"><span class="lesson-catalog-icon">⇄</span><span><strong>Переходы</strong><small>Меняй аккорды без остановки</small></span><i>›</i></button>
+                <button class="lesson-catalog-card" type="button" data-general-lesson="rhythm"><span class="lesson-catalog-icon">♩</span><span><strong>Бой и ритм</strong><small>Удары вниз, вверх и метроном</small></span><i>›</i></button>
+            </div>
+            <section class="lessons-next-card"><span>ГОТОВ ИГРАТЬ ПЕСНЮ?</span><strong>Выбери трек и пройди его курс</strong><button id="lessonsChooseSong" type="button">Открыть песни</button></section>
+        </section>
+
         <section id="courseScreen" class="screen course-screen" aria-labelledby="courseTitle" hidden>
             <header class="course-header"><button class="back-button" type="button" data-course-back aria-label="К песням">‹</button><div><span class="course-kicker">ТВОЙ ПЛАН ОБУЧЕНИЯ</span><h1 id="courseTitle">Песня</h1><p id="courseArtist"></p></div></header>
             <div class="course-song-summary"><span id="courseSongLevel"></span><p id="courseDescription"></p><div id="courseChordList" class="course-chord-list" aria-label="Аккорды песни"></div></div>
@@ -349,7 +361,7 @@
         <button class="nav-item" type="button" data-screen="tunerScreen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 2v3M4.5 5.5l2 2M19.5 5.5l-2 2M12 13l4-3M12 21v1"></path></svg><span>Настройка</span>
         </button>
-        <button id="guideNav" class="nav-item" type="button" data-screen="courseScreen">
+        <button id="guideNav" class="nav-item" type="button" data-screen="lessonsScreen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V5l14 7-14 7Z"></path><path d="M9 10v4m4-2v.1"></path></svg><span>Уроки</span>
         </button>
         <button class="nav-item" type="button" data-screen="toolsScreen">

@@ -2135,6 +2135,14 @@ guideAudio.addEventListener('ended', () => {
 });
 
 document.getElementById('toolTunerButton').addEventListener('click', () => showScreen('tunerScreen'));
+document.getElementById('lessonsChooseSong')?.addEventListener('click', () => showScreen('songsScreen'));
+document.querySelectorAll('[data-general-lesson]').forEach(button => button.addEventListener('click', () => {
+    const kind = button.dataset.generalLesson;
+    if (kind === 'theory') showScreen('theoryScreen');
+    else if (kind === 'strings') showScreen('tunerScreen');
+    else if (kind === 'transitions') selectedSongData ? showScreen('courseScreen') : showScreen('songsScreen');
+    else showScreen('toolsScreen');
+}));
 document.getElementById('theoryBack')?.addEventListener('click', () => showScreen('toolsScreen'));
 document.getElementById('toolTheoryButton')?.addEventListener('click', () => showScreen('theoryScreen'));
 
