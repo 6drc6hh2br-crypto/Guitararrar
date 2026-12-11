@@ -57,6 +57,7 @@
         $('#transitionStreak strong').textContent = streak;
         $('#transitionBestStreak').textContent = `Рекорд ${record}`;
         $('#transitionStreak').classList.toggle('streak-hot', streak >= 2);
+        $('#transitionStreak').classList.toggle('streak-super', streak >= 5);
     }
     function courseSections() {
         const sections = song?.guide?.sections;
@@ -417,6 +418,13 @@
             chordDrillStarted = true;
             streak += 1;
             tgHaptic('success');
+            if (streak === 3 || streak === 5 || streak % 10 === 0) {
+                $('#transitionStreak').classList.remove('streak-burst');
+                void $('#transitionStreak').offsetWidth;
+                $('#transitionStreak').classList.add('streak-burst');
+                tgHaptic('impact');
+            }
+
             updateStreakUI();
             renderTransition();
             $('#transitionStatus').textContent = `✓ Аккорд ${chord} распознан. Теперь сыграйте струны по одной.`;
@@ -431,6 +439,13 @@
             passedStrings = new Set(frets.map((fret, index) => fret === null ? -1 : index).filter(index => index >= 0));
             const successMessage = `✓ Аккорд ${chord} распознан`;
             streak += 1; tgHaptic('success');
+            if (streak === 3 || streak === 5 || streak % 10 === 0) {
+                $('#transitionStreak').classList.remove('streak-burst');
+                void $('#transitionStreak').offsetWidth;
+                $('#transitionStreak').classList.add('streak-burst');
+                tgHaptic('impact');
+            }
+
             if (mode === 'tempo') {
                 tempoChordPassed = true;
                 $('#chordRail .rail-chord.current')?.classList.add('tempo-hit');
@@ -464,6 +479,12 @@
             return;
         }
         passedStrings.add(target); streak += 1;
+            if (streak === 3 || streak === 5 || streak % 10 === 0) {
+                $('#transitionStreak').classList.remove('streak-burst');
+                void $('#transitionStreak').offsetWidth;
+                $('#transitionStreak').classList.add('streak-burst');
+                tgHaptic('impact');
+            }
         stringPitchLatched = true;
         tgHaptic('impact');
         const required = frets.map((fret, index) => fret === null ? -1 : index).filter(index => index >= 0);

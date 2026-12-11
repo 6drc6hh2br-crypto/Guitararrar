@@ -1456,7 +1456,10 @@ body:has(#transitionScreen:not([hidden])) .bottom-nav { display:none!important; 
 .rail-chord.tempo-hit { border-color:rgba(83,230,163,.85); box-shadow:0 0 26px rgba(83,230,163,.28); }
 .rail-chord.tempo-hit .rail-check { opacity:1; transform:scale(1); }
 .streak-badge.streak-hot { color:#ffd27b; border-color:rgba(255,177,71,.55); background:rgba(255,177,71,.16); box-shadow:0 0 22px rgba(255,177,71,.24); animation:streakGlow .65s ease-out; }
+.streak-badge.streak-super { color:#fff0bf; border-color:rgba(255,199,83,.78); background:linear-gradient(135deg,rgba(255,177,71,.24),rgba(255,106,65,.16)); box-shadow:0 0 28px rgba(255,145,54,.36); }
+.streak-badge.streak-burst { animation:streakBurst .46s cubic-bezier(.2,1.4,.4,1); }
 @keyframes streakGlow { 50% { transform:scale(1.12); } }
+@keyframes streakBurst { 35% { transform:scale(1.2) rotate(-2deg); } 70% { transform:scale(.97) rotate(1deg); } }
 .transition-screen.tempo-mode .transition-progress>i { background:repeating-linear-gradient(90deg,#303139 0 calc(25% - 2px),#15161b calc(25% - 2px) 25%); }
 .transition-screen.tempo-mode .transition-progress b { background:repeating-linear-gradient(90deg,#00b987 0 calc(25% - 2px),#43ffbd calc(25% - 2px) 25%); }
 .course-song-summary { margin:-5px 0 15px; padding:16px; border:1px solid rgba(255,255,255,.07); border-radius:18px; background:linear-gradient(145deg,#202127,#191a1e); }
