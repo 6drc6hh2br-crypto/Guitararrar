@@ -1604,3 +1604,20 @@ body:has(#songPracticeScreen:not([hidden])) .bottom-nav { display:none!important
 .transition-strum-tap { min-width:78px; }
 
 .chord-setup-detail { display:block; max-height:30px; overflow:hidden; color:#aeb8b6; font-size:8px; line-height:1.35; }
+
+.theory-screen { min-height:100dvh; padding:calc(18px + env(safe-area-inset-top,0px)) 18px calc(104px + env(safe-area-inset-bottom,0px)); background:radial-gradient(ellipse at 50% 0%,rgba(19,201,157,.1),transparent 42%),#111216; }
+.theory-header { display:flex; align-items:center; gap:13px; margin-bottom:18px; }
+.theory-header h1 { margin:4px 0 2px; font-size:clamp(24px,7vw,34px); }
+.theory-header p { margin:0; color:#969aa4; font-size:11px; }
+.theory-chord-buttons { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:14px; }
+.theory-chord-buttons button { min-width:48px; min-height:35px; padding:0 10px; border:1px solid rgba(255,255,255,.1); border-radius:11px; color:#c7cbd0; background:#202127; font-weight:800; }
+.theory-chord-buttons button.active { color:#062018; border-color:#53e6a3; background:#53e6a3; box-shadow:0 0 17px rgba(83,230,163,.22); }
+.theory-card { display:grid; gap:12px; padding:16px; border:1px solid rgba(255,255,255,.08); border-radius:20px; background:linear-gradient(145deg,#202127,#17181c); }
+.theory-card-heading { display:flex; align-items:baseline; justify-content:space-between; color:#13c99d; font-size:10px; font-weight:850; letter-spacing:.12em; }
+.theory-card-heading strong { color:#f5f6f7; font-size:34px; letter-spacing:-.05em; }
+.theory-diagram { display:grid; place-items:center; min-height:260px; }
+.theory-diagram svg { width:min(100%,260px); max-height:320px; }
+.theory-summary { margin:0; color:#b8bdc4; font-size:12px; line-height:1.55; }
+.theory-strings { display:grid; gap:5px; }
+.theory-string-row { display:flex; justify-content:space-between; gap:10px; padding:8px 10px; border-radius:10px; color:#b7bec2; background:rgba(255,255,255,.045); font-size:11px; }
+.theory-string-row strong { color:#53e6a3; }

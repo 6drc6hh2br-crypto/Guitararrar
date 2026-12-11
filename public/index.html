@@ -320,8 +320,15 @@
             <section id="guideReviewSummary" class="guide-review-summary" hidden aria-live="polite"><span class="guide-eyebrow">УРОК ЗАВЕРШЁН</span><h2 id="guideReviewScore">Запись закончилась</h2><p id="guideReviewCaption"></p><ul id="guideReviewList"></ul><button id="guideReviewAgainButton" class="guide-review-again" type="button">Пройти ещё раз</button></section>
         </section>
 
+        <section id="theoryScreen" class="screen theory-screen" aria-labelledby="theoryHeading" hidden>
+            <header class="theory-header"><button id="theoryBack" class="back-button" type="button" aria-label="Назад">←</button><div><span class="course-kicker">GUITARRU · БАЗА</span><h1 id="theoryHeading">Теория аккордов</h1><p>Поставь пальцы правильно с первого раза</p></div></header>
+            <div id="theoryChordButtons" class="theory-chord-buttons"></div>
+            <section class="theory-card"><div class="theory-card-heading"><span>АППЛИКАТУРА</span><strong id="theoryChordName">Am</strong></div><div id="theoryDiagram" class="theory-diagram"></div><p id="theorySummary" class="theory-summary"></p><div id="theoryStrings" class="theory-strings"></div><button id="theoryPractice" class="primary-action" type="button">Тренировать этот аккорд</button></section>
+        </section>
+
         <section id="toolsScreen" class="screen tools-screen" aria-labelledby="toolsHeading" hidden>
             <header class="page-heading"><h1 id="toolsHeading">Инструменты</h1></header>
+            <button id="toolTheoryButton" class="tool-card" type="button"><span class="tool-icon">⌘</span><div><h2>Теория аккордов</h2><p>Аппликатуры, пальцы, струны и баррэ</p></div><span class="tool-arrow">›</span></button>
             <button id="toolTunerButton" class="tool-card" type="button"><span class="tool-icon">♩</span><div><h2>Хроматический тюнер</h2><p>Настрой любую ноту через микрофон.</p></div><span class="tool-arrow">›</span></button>
             <article class="tool-card"><span class="tool-icon purple">♬</span><div><h2>Стандартный строй</h2><p>6 → 1 струна · E A D G B E</p></div></article>
             <article class="tool-panel">

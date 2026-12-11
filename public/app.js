@@ -2135,6 +2135,36 @@ guideAudio.addEventListener('ended', () => {
 });
 
 document.getElementById('toolTunerButton').addEventListener('click', () => showScreen('tunerScreen'));
+document.getElementById('theoryBack')?.addEventListener('click', () => showScreen('toolsScreen'));
+document.getElementById('toolTheoryButton')?.addEventListener('click', () => showScreen('theoryScreen'));
+
+const theoryChordButtons = document.getElementById('theoryChordButtons');
+const theoryDiagram = document.getElementById('theoryDiagram');
+const theoryStrings = document.getElementById('theoryStrings');
+const theoryName = document.getElementById('theoryChordName');
+const theorySummary = document.getElementById('theorySummary');
+const theoryPractice = document.getElementById('theoryPractice');
+const theoryChords = ['Am', 'A', 'C', 'D', 'Dm', 'E', 'Em', 'F', 'G', 'A7', 'Bm', 'F#m', 'C#m', 'D6/9'];
+let theorySelectedChord = 'Am';
+function renderTheoryChord(chord) {
+    const shape = window.GuitarChords?.requireShape(chord); if (!shape) return;
+    theorySelectedChord = chord; theoryName.textContent = chord;
+    theoryDiagram.replaceChildren(window.GuitarChords.renderChordDiagram(chord, { size: 'large' }));
+    const names = ['6-я', '5-я', '4-я', '3-я', '2-я', '1-я'];
+    theoryStrings.replaceChildren(...shape.frets.map((fret, index) => {
+        const row = document.createElement('div'); row.className = 'theory-string-row';
+        const label = document.createElement('strong'); label.textContent = names[index];
+        const value = document.createElement('span'); value.textContent = fret === null ? 'не играть' : fret === 0 ? 'открытая' : `лад ${fret} · палец ${shape.fingers?.[index] || '—'}`;
+        row.append(label, value); return row;
+    }));
+    theorySummary.textContent = shape.barre ? `Аккорд ${chord}: используй баррэ на ${shape.barre.fret}-м ладу и прижми остальные струны отдельно.` : `Аккорд ${chord}: сначала поставь пальцы, затем сыграй струны по очереди и проверь, что каждая звучит чисто.`;
+    theoryChordButtons.querySelectorAll('button').forEach(button => button.classList.toggle('active', button.dataset.chord === chord));
+}
+if (theoryChordButtons) {
+    theoryChordButtons.replaceChildren(...theoryChords.map(chord => { const button = document.createElement('button'); button.type = 'button'; button.dataset.chord = chord; button.textContent = chord; button.addEventListener('click', () => renderTheoryChord(chord)); return button; }));
+    renderTheoryChord(theorySelectedChord);
+}
+theoryPractice?.addEventListener('click', () => { if (!window.GuitarTraining?.practiceChord(theorySelectedChord)) showScreen('songsScreen'); });
 tempoSlider.addEventListener('input', () => setTempo(tempoSlider.value));
 tempoDown.addEventListener('click', () => setTempo(tempo - 5));
 tempoUp.addEventListener('click', () => setTempo(tempo + 5));
