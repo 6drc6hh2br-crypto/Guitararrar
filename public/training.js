@@ -118,11 +118,8 @@
         const chords = [...new Set(sections.flatMap(section => section.chords || []))];
         $('#courseChordList').replaceChildren(...chords.map(chord => { const chip = document.createElement('span'); chip.textContent = chord; return chip; }));
         const sectionCount = Math.max(1, sections.length);
-        const total = sectionCount * (SECTION_EXERCISES.length + 1);
-        const completedSongSections = progress.song
-            ? sectionCount
-            : sections.reduce((sum, _, index) => sum + Number(Boolean(progress[`song-section-${index}`])), 0);
-        const done = sections.reduce((sum, section, index) => sum + SECTION_EXERCISES.filter(item => exerciseDone(progress, index, item.id)).length, 0) + completedSongSections;
+        const total = sectionCount * SECTION_EXERCISES.length + 1;
+        const done = sections.reduce((sum, section, index) => sum + SECTION_EXERCISES.filter(item => exerciseDone(progress, index, item.id)).length, 0) + Number(Boolean(progress.song));
         const percent = total ? Math.round(done / total * 100) : 0;
         $('#courseProgressCount').textContent = `${done} / ${total}`;
         $('#courseProgressValue').textContent = `${percent}%`;
@@ -176,7 +173,6 @@
     function markSongSectionDone(sectionIndex) {
         const all = savedProgress();
         const progress = { ...all[song.id], [`song-section-${sectionIndex}`]: true, [progressKey(sectionIndex, 'sections')]: true, [`${progressKey(sectionIndex, 'sections')}-started`]: true, 'song-started': true };
-        if (courseSections().every((_, index) => progress[`song-section-${index}`])) progress.song = true;
         all[song.id] = progress; storeProgress(all); fillCourse();
     }
     function markExercise(id) {

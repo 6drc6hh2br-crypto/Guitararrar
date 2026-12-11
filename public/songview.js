@@ -237,6 +237,7 @@
             $('#songBeatState').textContent = 'ПЕСНЯ ПРОЙДЕНА';
             $('#songPracticeHint').textContent = 'Отлично! Ты сыграл песню целиком.';
             sections.forEach((_, index) => window.GuitarTraining?.markSongSectionDone(index));
+            window.GuitarTraining?.setSongPracticeStatus(true);
         } else {
             $('#songBeatState').textContent = 'ЧАСТЬ ПРОЙДЕНА';
             $('#songPracticeHint').textContent = 'Отлично! Выбери следующую часть или повтори эту';
