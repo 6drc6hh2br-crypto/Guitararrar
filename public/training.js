@@ -250,6 +250,20 @@
             rail.style.transform = 'translate3d(' + -shift + 'px,0,0)';
         }
     }
+    function renderStrumPattern() {
+        const pattern = $('#transitionStrumPattern');
+        if (!pattern) return;
+        const strokes = song?.strumPattern || [];
+        pattern.replaceChildren(...strokes.map((stroke, index) => {
+            const mark = document.createElement('span');
+            mark.className = `transition-strum-mark${stroke.up ? ' up' : ''}`;
+            mark.dataset.beat = String(stroke.beat);
+            mark.textContent = stroke.up ? '↑' : '↓';
+            mark.setAttribute('aria-label', `${stroke.up ? 'Вверх' : 'Вниз'}, удар ${index + 1}`);
+            return mark;
+        }));
+        pattern.hidden = $('#transitionScreen').dataset.exercise !== 'rhythm';
+    }
     function drawDiagram(chord) {
         const svg = window.GuitarChords?.renderChordDiagram(chord, { size: 'large', passedStrings });
         if (!svg) { $('#transitionDiagram').replaceChildren(); $('#transitionStatus').textContent = `Аппликатура аккорда ${chord} пока не добавлена`; return; }
@@ -278,6 +292,7 @@
         }));
         [...$('#chordDots').children].forEach((dot, index) => dot.classList.toggle('filled', playable.length > 0 && index < Math.ceil(passedStrings.size / playable.length * 3)));
         renderRail(); drawDiagram(chord);
+        renderStrumPattern();
         const isChordDrill = $('#transitionScreen').dataset.exercise === 'chords';
         $('#transitionHint').textContent = isChordDrill
             ? chordDrillStarted ? 'Теперь сыграйте струны по одной' : 'Для начала сыграйте аккорд'
@@ -342,6 +357,11 @@
             const pulse = $('#beatPulse'); pulse.classList.remove('tick'); void pulse.offsetWidth; pulse.classList.add('tick');
         }
         const withinBar = (progressBeats % 4) / 4;
+        const pattern = $('#transitionStrumPattern');
+        if (pattern) {
+            const beat = progressBeats % 4;
+            pattern.querySelectorAll('[data-beat]').forEach(item => item.classList.toggle('active', Math.abs(Number(item.dataset.beat) - beat) < 0.18));
+        }
         const progress = Math.min(1, (chordIndex + withinBar) / Math.max(1, sequence.length));
         $('#transitionProgressPercent').textContent = `${Math.floor(progress * 100)}%`;
         $('#transitionProgressBar').style.width = `${progress * 100}%`;

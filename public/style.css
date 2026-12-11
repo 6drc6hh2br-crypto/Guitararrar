@@ -1591,3 +1591,9 @@ body:has(#songPracticeScreen:not([hidden])) .bottom-nav { display:none!important
 .chord-setup-copy span { color:#8da39d; font-size:9px; }
 .chord-setup-copy button { justify-self:start; min-height:25px; padding:0 7px; border:1px solid rgba(19,201,157,.3); border-radius:8px; color:#8ff0d1; background:rgba(19,201,157,.08); font-size:9px; font-weight:750; }
 .chord-setup-copy button:active { background:rgba(19,201,157,.2); transform:scale(.97); }
+
+.transition-strum-pattern { display:flex; justify-content:center; gap:5px; min-height:30px; }
+.transition-strum-pattern[hidden] { display:none; }
+.transition-strum-mark { display:grid; place-items:center; width:27px; height:27px; border:1px solid rgba(255,255,255,.14); border-radius:9px; color:#b8c0c5; background:rgba(255,255,255,.06); font-size:17px; font-weight:800; transition:transform .16s ease-out,color .16s,background .16s,box-shadow .16s; }
+.transition-strum-mark.up { color:#b7d9d0; }
+.transition-strum-mark.active { color:#062018; background:#53e6a3; border-color:#53e6a3; box-shadow:0 0 15px rgba(83,230,163,.42); transform:translateY(-3px) scale(1.08); }
