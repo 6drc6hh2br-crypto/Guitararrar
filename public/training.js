@@ -135,19 +135,33 @@
             heading.append(title, count);
             const chordList = document.createElement('div'); chordList.className = 'course-chord-list chapter-chords';
             chordList.replaceChildren(...(section.chords || []).map(chord => { const chip = document.createElement('span'); chip.textContent = chord; return chip; }));
+            const setupList = document.createElement('div'); setupList.className = 'chord-setup-list';
+            const setupChords = [...new Set(section.chords || [])];
+            setupList.replaceChildren(...setupChords.map(chord => {
+                const card = document.createElement('article'); card.className = 'chord-setup-card';
+                const diagram = document.createElement('div'); diagram.className = 'chord-setup-diagram';
+                const svg = window.GuitarChords?.renderChordDiagram(chord, { size: 'small' });
+                if (svg) diagram.append(svg);
+                const copy = document.createElement('div'); copy.className = 'chord-setup-copy';
+                const name = document.createElement('strong'); name.textContent = chord;
+                const hint = document.createElement('span'); hint.textContent = 'Как ставить';
+                const action = document.createElement('button'); action.type = 'button'; action.textContent = 'Тренировать';
+                action.addEventListener('click', () => launchCourseExercise('chords', sectionIndex, chord));
+                copy.append(name, hint, action); card.append(diagram, copy); return card;
+            }));
             const exercises = document.createElement('div'); exercises.className = 'exercise-list';
             exercises.append(makeVideoCard(exerciseNumber++, section));
             for (const item of SECTION_EXERCISES) {
                 const status = exerciseDone(progress, sectionIndex, item.id) ? 'done' : exerciseStarted(progress, sectionIndex, item.id) ? 'started' : 'new';
                 exercises.append(makeExerciseCard(item, exerciseNumber++, status, () => launchCourseExercise(item.action, sectionIndex)));
             }
-            chapter.append(heading, chordList, exercises); return chapter;
+            chapter.append(heading, chordList, setupList, exercises); return chapter;
         }));
         const finalItem = { id: 'song', icon: '♫', title: 'Играть песню целиком', subtitle: `${song.tempo || 80} BPM · все части подряд` };
         const finalStatus = progress.song ? 'done' : progress['song-started'] ? 'started' : 'new';
         $('#courseFinalExercise').replaceChildren(makeExerciseCard(finalItem, exerciseNumber, finalStatus, () => launchCourseExercise('fullSong', null)));
     }
-    function launchCourseExercise(action, sectionIndex) {
+    function launchCourseExercise(action, sectionIndex, singleChord = null) {
         currentSectionIndex = sectionIndex === null ? 0 : sectionIndex;
         const all = savedProgress();
         const current = all[song.id] || {};
@@ -162,7 +176,7 @@
         if (action === 'song' && window.GuitarSongView) {
             fillCourse(); window.GuitarSongView.open(song); return;
         }
-        launchExercise(action);
+        launchExercise(action, singleChord);
     }
     function setSongPracticeStatus(done) {
         const all = savedProgress();
@@ -182,8 +196,9 @@
         all[song.id] = { ...all[song.id], [key]: true, [`${key}-started`]: true };
         storeProgress(all); fillCourse();
     }
-    function launchExercise(action) {
+    function launchExercise(action, singleChord = null) {
         sequence = [...chordsForSong()];
+        if (singleChord) sequence = [singleChord];
         chordIndex = 0; streak = 0; transitionComplete = false; chordMatchFrames = 0; chordDrillStarted = false; stringPitchLatched = false;
         quietAudioSince = 0; chordMismatchSince = 0; lastSoundHintAt = 0; wrongPitchLatched = false;
         mode = action === 'rhythm' ? 'tempo' : 'free';

@@ -1581,3 +1581,13 @@ body:has(#songPracticeScreen:not([hidden])) .bottom-nav { display:none!important
 .transition-screen.wrong-flash .transition-chord-card { border-color:rgba(255,91,105,.78); box-shadow:0 0 28px rgba(255,72,92,.2); animation:wrongChordNudge .24s ease-out; }
 @keyframes wrongChordNudge { 25% { transform:translateX(-3px); } 75% { transform:translateX(3px); } }
 @media(prefers-reduced-motion:reduce) { .transition-screen.wrong-flash .transition-chord-card { animation:none; } }
+
+.chord-setup-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(138px,1fr)); gap:8px; margin:0 0 12px; }
+.chord-setup-card { display:grid; grid-template-columns:48px minmax(0,1fr); align-items:center; gap:7px; min-height:84px; padding:7px; border:1px solid rgba(19,201,157,.15); border-radius:15px; background:linear-gradient(145deg,rgba(19,201,157,.08),rgba(255,255,255,.025)); }
+.chord-setup-diagram { display:grid; place-items:center; height:68px; overflow:hidden; }
+.chord-setup-diagram svg { width:58px; height:68px; }
+.chord-setup-copy { display:grid; gap:3px; min-width:0; }
+.chord-setup-copy strong { color:#f4f6f7; font-size:16px; }
+.chord-setup-copy span { color:#8da39d; font-size:9px; }
+.chord-setup-copy button { justify-self:start; min-height:25px; padding:0 7px; border:1px solid rgba(19,201,157,.3); border-radius:8px; color:#8ff0d1; background:rgba(19,201,157,.08); font-size:9px; font-weight:750; }
+.chord-setup-copy button:active { background:rgba(19,201,157,.2); transform:scale(.97); }
