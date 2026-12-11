@@ -170,6 +170,7 @@
         if (savedBeatPosition >= chords.length * beatsPerChord()) savedBeatPosition = 0;
         playing = true;
         activeBpm = bpm();
+        previewCurrentChord(Math.min(chordIndex, chords.length - 1));
         playStartTime = context.currentTime;
         nextClickBeat = Math.ceil(savedBeatPosition - 0.0001);
         nextClickTime = context.currentTime + Math.max(0, nextClickBeat - savedBeatPosition) * 60 / activeBpm;
