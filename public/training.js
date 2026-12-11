@@ -643,6 +643,7 @@
     window.GuitarTraining = {
         selectSong(value) { song = value; currentSectionIndex = 0; fillCourse(); },
         practiceChord(chord) { if (!song) return false; launchCourseExercise('chords', 0, chord); return true; },
+        startFullPerformance() { if (!song) return false; launchCourseExercise('song', null); return true; },
         setSongPracticeStatus,
         markSongSectionDone,
         screenChanged(screenId) { if (screenId !== 'transitionScreen') stopBeat(); },

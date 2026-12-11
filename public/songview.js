@@ -102,7 +102,12 @@
         if (!practiceStages.includes(stage)) return;
         practiceStage = stage;
         updatePracticeStages();
-        if (stage === 'listen' || stage === 'together' || stage === 'full') {
+        if (stage === 'full') {
+            pause();
+            window.GuitarTraining?.startFullPerformance?.();
+            return;
+        }
+        if (stage === 'listen' || stage === 'together') {
             lastPreviewedChord = -1;
             if (!playing) play();
         } else {
