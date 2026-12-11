@@ -40,6 +40,18 @@
         try { localStorage.setItem('guitarru:course-progress', JSON.stringify(progress)); } catch { /* session-only progress */ }
     }
     function songProgress() { return savedProgress()[song?.id] || {}; }
+    function updateStreakUI() {
+        const key = `guitarru:best-streak:${song?.id || 'unknown'}:${$('#transitionScreen').dataset.exercise || 'practice'}`;
+        let record = 0;
+        try { record = Math.max(0, Number(localStorage.getItem(key)) || 0); } catch { /* session-only record */ }
+        if (streak > record) {
+            record = streak;
+            try { localStorage.setItem(key, String(record)); } catch { /* keep the in-session record */ }
+        }
+        $('#transitionStreak strong').textContent = streak;
+        $('#transitionBestStreak').textContent = `Рекорд ${record}`;
+        $('#transitionStreak').classList.toggle('streak-hot', streak >= 2);
+    }
     function courseSections() {
         const sections = song?.guide?.sections;
         if (sections?.length) return sections;
@@ -230,8 +242,7 @@
         $('#transitionProgressBar').style.width = `${chordIndex / sequence.length * 100}%`;
         $('#transitionScreen').classList.toggle('string-mode', $('#transitionScreen').dataset.exercise === 'chords');
         $('#transitionScreen').classList.toggle('tempo-mode', mode === 'tempo');
-        $('#transitionStreak strong').textContent = streak;
-        $('#transitionStreak').classList.toggle('streak-hot', streak >= 2);
+        updateStreakUI();
         const playable = shape.frets.map((fret, index) => fret === null ? -1 : index).filter(index => index >= 0);
         $('#transitionStringMarks').replaceChildren(...shape.frets.map((fret, index) => {
             const mark = document.createElement('span');
@@ -350,7 +361,7 @@
                 $('#chordRail .rail-chord.current')?.classList.add('tempo-hit');
                 renderTransition();
                 $('#transitionStatus').textContent = successMessage;
-                $('#transitionStreak').classList.toggle('streak-hot', streak >= 2);
+                updateStreakUI();
                 return;
             }
             if (chordIndex === sequence.length - 1) markExercise(exercise === 'song' ? 'song' : exercise === 'rhythm' ? 'rhythm' : 'transitions');
@@ -377,7 +388,7 @@
         tgHaptic('impact');
         const required = frets.map((fret, index) => fret === null ? -1 : index).filter(index => index >= 0);
         $('#transitionStatus').textContent = `✓ Струна ${6 - target} звучит верно`;
-        $('#transitionStreak strong').textContent = streak;
+        updateStreakUI();
         $('#transitionScreen').classList.add('correct-flash'); setTimeout(() => $('#transitionScreen').classList.remove('correct-flash'), 240);
         drawDiagram(chord);
         $('#transitionStringMarks').children[target]?.classList.add('passed');
