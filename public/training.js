@@ -29,6 +29,7 @@
     let lastVisualBeat = -1;
     let transitionComplete = false;
     let chordMatchFrames = 0;
+    let chordDrillStarted = false;
     let stringPitchLatched = false;
     const audioDebugEnabled = new URLSearchParams(location.search).get('debug') === '1';
     $('#audioDebug').hidden = !audioDebugEnabled;
@@ -175,7 +176,7 @@
     }
     function launchExercise(action) {
         sequence = [...chordsForSong()];
-        chordIndex = 0; streak = 0; transitionComplete = false; chordMatchFrames = 0; stringPitchLatched = false;
+        chordIndex = 0; streak = 0; transitionComplete = false; chordMatchFrames = 0; chordDrillStarted = false; stringPitchLatched = false;
         mode = action === 'rhythm' ? 'tempo' : 'free';
         $('#chordRail').replaceChildren();
         delete $('#chordRail').dataset.sequence;
@@ -242,6 +243,7 @@
         $('#transitionProgressBar').style.width = `${chordIndex / sequence.length * 100}%`;
         $('#transitionScreen').classList.toggle('string-mode', $('#transitionScreen').dataset.exercise === 'chords');
         $('#transitionScreen').classList.toggle('tempo-mode', mode === 'tempo');
+        $('#transitionScreen').classList.toggle('chord-warmup', $('#transitionScreen').dataset.exercise === 'chords' && !chordDrillStarted);
         updateStreakUI();
         const playable = shape.frets.map((fret, index) => fret === null ? -1 : index).filter(index => index >= 0);
         $('#transitionStringMarks').replaceChildren(...shape.frets.map((fret, index) => {
@@ -252,8 +254,13 @@
         }));
         [...$('#chordDots').children].forEach((dot, index) => dot.classList.toggle('filled', playable.length > 0 && index < Math.ceil(passedStrings.size / playable.length * 3)));
         renderRail(); drawDiagram(chord);
-        $('#transitionHint').textContent = $('#transitionScreen').dataset.exercise === 'chords' ? 'Играйте аккорд по одной струне' : 'Для начала сыграйте аккорд';
-        $('#transitionStatus').textContent = $('#transitionScreen').dataset.exercise === 'chords' ? `Сыграйте ноты аккорда ${chord}` : `Сыграйте аккорд ${chord}`;
+        const isChordDrill = $('#transitionScreen').dataset.exercise === 'chords';
+        $('#transitionHint').textContent = isChordDrill
+            ? chordDrillStarted ? 'Теперь сыграйте струны по одной' : 'Для начала сыграйте аккорд'
+            : 'Для начала сыграйте аккорд';
+        $('#transitionStatus').textContent = isChordDrill
+            ? chordDrillStarted ? `Сыграйте по очереди струны аккорда ${chord}` : `Возьмите ${chord} по схеме и сыграйте все струны`
+            : `Сыграйте аккорд ${chord}`;
     }
     function startBeat({ preserveChord = false } = {}) {
         stopBeat();
@@ -347,6 +354,22 @@
         const frets = shape.frets;
         const capo = song?.guide?.sections?.[currentSectionIndex]?.capo || 0;
         const exercise = $('#transitionScreen').dataset.exercise;
+        if (exercise === 'chords' && !chordDrillStarted) {
+            const notes = window.GuitarChords.midiNotes(chord, BASE_MIDI, capo);
+            const match = window.GuitarAudioAPI.scoreChord(chroma, notes);
+            chordMatchFrames = match.score >= window.GuitarAudioAPI.thresholds.chordMatch && match.activeNotes >= 2 ? chordMatchFrames + 1 : 0;
+            if (chordMatchFrames < window.GuitarAudioAPI.thresholds.chordFrames) return;
+            chordMatchFrames = 0;
+            chordDrillStarted = true;
+            streak += 1;
+            tgHaptic('success');
+            updateStreakUI();
+            renderTransition();
+            $('#transitionStatus').textContent = `✓ Аккорд ${chord} распознан. Теперь сыграйте струны по одной.`;
+            $('#transitionScreen').classList.add('correct-flash');
+            setTimeout(() => $('#transitionScreen').classList.remove('correct-flash'), 320);
+            return;
+        }
         if (exercise !== 'chords') {
             if (mode === 'tempo' && tempoChordPassed) return;
             const notes = window.GuitarChords.midiNotes(chord, BASE_MIDI, capo);
