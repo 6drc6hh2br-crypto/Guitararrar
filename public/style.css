@@ -1564,3 +1564,6 @@ body:has(#songPracticeScreen:not([hidden])) .bottom-nav { display:none!important
 .rail-chord.current,.rail-chord.current.passed { opacity:1; }
 .rail-check { top:auto; right:auto; bottom:7px; left:50%; transform:translateX(-50%) scale(.55); }
 .rail-chord.passed .rail-check { transform:translateX(-50%) scale(1); }
+
+.transition-screen.exercise-passed .transition-chord-card { border-color:rgba(19,201,157,.72); box-shadow:0 0 34px rgba(19,201,157,.16); }
+.transition-screen.exercise-retry .transition-chord-card { border-color:rgba(255,184,92,.42); box-shadow:0 0 24px rgba(255,184,92,.08); }

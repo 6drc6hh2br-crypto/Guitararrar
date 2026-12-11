@@ -403,7 +403,10 @@
             const exercise = $('#transitionScreen').dataset.exercise;
             markExercise(exercise === 'song' ? 'song' : exercise === 'rhythm' ? 'rhythm' : 'transitions');
         }
-        $('#transitionProgressPercent').textContent = '100%'; $('#transitionProgressBar').style.width = '100%';
+        const progressPercent = passed ? 100 : (sequence.length ? Math.round((sequence.length - tempoMissedCount) / sequence.length * 100) : 0);
+        $('#transitionProgressPercent').textContent = `${progressPercent}%`; $('#transitionProgressBar').style.width = `${progressPercent}%`;
+        $('#transitionScreen').classList.toggle('exercise-passed', passed);
+        $('#transitionScreen').classList.toggle('exercise-retry', !passed);
         $('#transitionStatus').textContent = passed ? 'Упражнение пройдено! Отличная серия 🔥' : 'Есть пропуски — повтори упражнение, чтобы пройти его';
         $('#transitionChordName').textContent = passed ? '✓' : '↻'; $('#transitionChordName').classList.toggle('chord-complete', passed);
         $('#transitionNextButton').hidden = false; $('#transitionNextButton').textContent = passed ? 'К плану обучения' : 'Повторить';
