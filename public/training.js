@@ -36,6 +36,8 @@
     let chordMismatchSince = 0;
     let lastSoundHintAt = 0;
     let wrongPitchLatched = false;
+    let rhythmTapHits = 0;
+    let rhythmTapMisses = 0;
     const audioDebugEnabled = new URLSearchParams(location.search).get('debug') === '1';
     $('#audioDebug').hidden = !audioDebugEnabled;
 
@@ -200,7 +202,7 @@
         sequence = [...chordsForSong()];
         if (singleChord) sequence = [singleChord];
         chordIndex = 0; streak = 0; transitionComplete = false; chordMatchFrames = 0; chordDrillStarted = false; stringPitchLatched = false;
-        quietAudioSince = 0; chordMismatchSince = 0; lastSoundHintAt = 0; wrongPitchLatched = false;
+        quietAudioSince = 0; chordMismatchSince = 0; lastSoundHintAt = 0; wrongPitchLatched = false; rhythmTapHits = 0; rhythmTapMisses = 0;
         mode = action === 'rhythm' ? 'tempo' : 'free';
         $('#chordRail').replaceChildren();
         delete $('#chordRail').dataset.sequence;
@@ -216,6 +218,7 @@
         courseScreen.hidden = true; $('#transitionScreen').hidden = false;
         document.querySelectorAll('[data-transition-mode]').forEach(button => button.classList.toggle('active', button.dataset.transitionMode === mode));
         $('#transitionTempoControl').hidden = mode !== 'tempo';
+        $('#transitionStrumTap').hidden = action !== 'rhythm';
         renderTransition();
         $('#transitionLoader').classList.add('visible');
         window.setTimeout(() => $('#transitionLoader').classList.remove('visible'), 520);
@@ -389,6 +392,28 @@
         if (beatAnimation) cancelAnimationFrame(beatAnimation);
         beatTimer = beatAnimation = 0;
         $('#beatPulse').classList.remove('running', 'tick');
+    }
+    function handleRhythmTap() {
+        if ($('#transitionScreen').hidden || mode !== 'tempo' || !beatContext) return;
+        const pattern = song?.strumPattern || [];
+        if (!pattern.length) return;
+        const beat = ((beatContext.currentTime - beatOrigin) / (60 / Number($('#transitionTempo').value))) % 4;
+        const nearest = pattern.reduce((best, stroke) => {
+            const distance = Math.abs(stroke.beat - beat);
+            return distance < best.distance ? { stroke, distance } : best;
+        }, { stroke: null, distance: Infinity });
+        const mark = [...document.querySelectorAll('#transitionStrumPattern [data-beat]')].find(item => Number(item.dataset.beat) === nearest.stroke?.beat);
+        if (nearest.distance <= .23) {
+            rhythmTapHits += 1;
+            mark?.classList.add('tap-hit');
+            $('#transitionStatus').textContent = `✓ Удар ${nearest.stroke.up ? 'вверх' : 'вниз'} попал в ритм`;
+            tgHaptic('impact');
+        } else {
+            rhythmTapMisses += 1;
+            $('#transitionStatus').textContent = 'Мимо ритма — держи пульс метронома';
+            $('#transitionScreen').classList.add('wrong-flash');
+            setTimeout(() => $('#transitionScreen').classList.remove('wrong-flash'), 240);
+        }
     }
     function showSoundHint(message) {
         const now = performance.now();
@@ -579,6 +604,7 @@
     document.querySelector('[data-transition-back]').addEventListener('click', backToCourse);
     $('#transitionTunerButton').addEventListener('click', () => { $('#transitionScreen').hidden = true; $('#tunerScreen').hidden = false; });
     $('#transitionMicButton').addEventListener('click', () => window.GuitarRU?.startMicrophone());
+    $('#transitionStrumTap').addEventListener('click', handleRhythmTap);
     $('#transitionAuto').addEventListener('change', event => { autoAdvance = event.target.checked; });
     $('#transitionTempo').addEventListener('input', () => { if (mode === 'tempo') startBeat({ preserveChord: true }); });
     document.querySelectorAll('[data-transition-mode]').forEach(button => button.addEventListener('click', () => {
