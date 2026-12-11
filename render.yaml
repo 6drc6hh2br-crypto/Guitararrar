@@ -1,6 +1,8 @@
 services:
   - type: web
-    name: guitarru-miniapp
-    runtime: static
-    buildCommand: echo "No build step required"
-    staticPublishPath: ./public
+    name: guitarru-miniapp-node
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/status

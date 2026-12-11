@@ -1,0 +1,415 @@
+(() => {
+    const $ = (selector) => document.querySelector(selector);
+    const courseScreen = $('#courseScreen');
+    if (!courseScreen) return;
+
+    const BASE_MIDI = [40, 45, 50, 55, 59, 64];
+    const SECTION_EXERCISES = [
+        { id: 'chords', icon: '◉', title: 'Аккорды по струнам', subtitle: 'Поставь пальцы и сыграй ноты', action: 'chords' },
+        { id: 'transitions', icon: '⇄', title: 'Переходы между аккордами', subtitle: 'Поймай аккорд и держи серию', action: 'transitions' },
+        { id: 'rhythm', icon: '♩', title: 'Ритм боя', subtitle: 'Играй под пульс метронома', action: 'rhythm' }
+    ];
+    let song = null;
+    let currentSectionIndex = 0;
+    let sequence = [];
+    let chordIndex = 0;
+    let passedStrings = new Set();
+    let streak = 0;
+    let mode = 'free';
+    let autoAdvance = true;
+    let beatTimer = 0;
+    let beatAnimation = 0;
+    let beatContext = null;
+    let nextBeatTime = 0;
+    let beatOrigin = 0;
+    let beatNumber = 0;
+    let tempoBar = 0;
+    let tempoChordPassed = false;
+    let tempoMissedCount = 0;
+    let lastVisualBeat = -1;
+    let transitionComplete = false;
+    let chordMatchFrames = 0;
+    let stringPitchLatched = false;
+    const audioDebugEnabled = new URLSearchParams(location.search).get('debug') === '1';
+    $('#audioDebug').hidden = !audioDebugEnabled;
+
+    function savedProgress() {
+        try { return JSON.parse(localStorage.getItem('guitarru:course-progress') || '{}'); } catch { return {}; }
+    }
+    function storeProgress(progress) {
+        try { localStorage.setItem('guitarru:course-progress', JSON.stringify(progress)); } catch { /* session-only progress */ }
+    }
+    function songProgress() { return savedProgress()[song?.id] || {}; }
+    function courseSections() {
+        const sections = song?.guide?.sections;
+        if (sections?.length) return sections;
+        return song?.guide ? [{ name: song.guide.section || 'Аккордовое упражнение', chords: song.guide.lessonChords || song.guide.chords || [] }] : [];
+    }
+    function progressKey(sectionIndex, exerciseId) { return `section-${sectionIndex}-${exerciseId}`; }
+    function exerciseDone(progress, sectionIndex, exerciseId) {
+        return Boolean(progress[progressKey(sectionIndex, exerciseId)] || (courseSections().length === 1 && progress[exerciseId]));
+    }
+    function exerciseStarted(progress, sectionIndex, exerciseId) {
+        return Boolean(progress[`${progressKey(sectionIndex, exerciseId)}-started`]);
+    }
+    function makeExerciseCard(item, number, status, onClick) {
+        const card = document.createElement('button');
+        card.type = 'button'; card.className = 'exercise-card'; card.dataset.status = status;
+        const index = document.createElement('span'); index.className = 'exercise-index'; index.textContent = String(number).padStart(2, '0');
+        const icon = document.createElement('span'); icon.className = 'exercise-icon'; icon.textContent = item.icon;
+        const copy = document.createElement('span'); copy.className = 'exercise-copy';
+        const title = document.createElement('strong'); title.textContent = item.title;
+        const subtitle = document.createElement('small'); subtitle.textContent = item.subtitle;
+        const state = document.createElement('em'); state.textContent = status === 'done' ? 'Пройдено' : status === 'started' ? 'В процессе' : 'Не начато';
+        copy.append(title, subtitle, state);
+        const arrow = document.createElement('span'); arrow.className = 'exercise-arrow'; arrow.textContent = status === 'done' ? '✓' : '›';
+        card.append(index, icon, copy, arrow); card.addEventListener('click', onClick);
+        return card;
+    }
+    function chordsForSong() {
+        return song?.guide?.sections?.[currentSectionIndex]?.chords || song?.guide?.lessonChords || song?.guide?.chords || ['Em', 'C', 'G', 'D'];
+    }
+    function fillCourse() {
+        if (!song) return;
+        $('#courseTitle').textContent = song.title;
+        $('#courseArtist').textContent = song.artist;
+        const progress = songProgress();
+        const sections = courseSections();
+        $('#courseSongLevel').textContent = `${song.difficultyLabel || ''}${song.guide?.description ? ' · Учебная версия' : ''}`.trim();
+        $('#courseDescription').textContent = song.guide?.description || 'Выбери упражнение и тренируйся на аккордах этой песни.';
+        const chords = [...new Set(sections.flatMap(section => section.chords || []))];
+        $('#courseChordList').replaceChildren(...chords.map(chord => { const chip = document.createElement('span'); chip.textContent = chord; return chip; }));
+        const total = sections.length * SECTION_EXERCISES.length + 1;
+        const done = sections.reduce((sum, section, index) => sum + SECTION_EXERCISES.filter(item => exerciseDone(progress, index, item.id)).length, 0) + Number(Boolean(progress.song));
+        const percent = total ? Math.round(done / total * 100) : 0;
+        $('#courseProgressCount').textContent = `${done} / ${total}`;
+        $('#courseProgressValue').textContent = `${percent}%`;
+        $('#courseProgressBar').style.width = `${percent}%`;
+        let exerciseNumber = 1;
+        $('#courseChapters').replaceChildren(...sections.map((section, sectionIndex) => {
+            const chapter = document.createElement('section'); chapter.className = 'course-chapter';
+            const heading = document.createElement('div'); heading.className = 'course-chapter-heading';
+            const title = document.createElement('h3'); title.textContent = section.name || `Глава ${sectionIndex + 1}`;
+            const chapterDone = SECTION_EXERCISES.filter(item => exerciseDone(progress, sectionIndex, item.id)).length;
+            const count = document.createElement('span'); count.textContent = `${chapterDone} / ${SECTION_EXERCISES.length}`;
+            heading.append(title, count);
+            const chordList = document.createElement('div'); chordList.className = 'course-chord-list chapter-chords';
+            chordList.replaceChildren(...(section.chords || []).map(chord => { const chip = document.createElement('span'); chip.textContent = chord; return chip; }));
+            const exercises = document.createElement('div'); exercises.className = 'exercise-list';
+            for (const item of SECTION_EXERCISES) {
+                const status = exerciseDone(progress, sectionIndex, item.id) ? 'done' : exerciseStarted(progress, sectionIndex, item.id) ? 'started' : 'new';
+                exercises.append(makeExerciseCard(item, exerciseNumber++, status, () => launchCourseExercise(item.action, sectionIndex)));
+            }
+            chapter.append(heading, chordList, exercises); return chapter;
+        }));
+        const finalItem = { id: 'song', icon: '♫', title: 'Репетировать песню', subtitle: `${song.tempo || 80} BPM · аккорды и части песни` };
+        const finalStatus = progress.song ? 'done' : progress['song-started'] ? 'started' : 'new';
+        $('#courseFinalExercise').replaceChildren(makeExerciseCard(finalItem, exerciseNumber, finalStatus, () => launchCourseExercise('song', null)));
+    }
+    function launchCourseExercise(action, sectionIndex) {
+        currentSectionIndex = sectionIndex === null ? 0 : sectionIndex;
+        const all = savedProgress();
+        const current = all[song.id] || {};
+        current[sectionIndex === null ? `${action}-started` : `${progressKey(sectionIndex, action)}-started`] = true;
+        all[song.id] = current; storeProgress(all);
+        if (action === 'song' && window.GuitarSongView) {
+            fillCourse(); window.GuitarSongView.open(song); return;
+        }
+        launchExercise(action);
+    }
+    function setSongPracticeStatus(done) {
+        const all = savedProgress();
+        const progress = { ...all[song.id], 'song-started': true };
+        if (done) progress.song = true;
+        all[song.id] = progress;
+        storeProgress(all); fillCourse();
+    }
+    function markSongSectionDone(sectionIndex) {
+        const all = savedProgress();
+        const progress = { ...all[song.id], [`song-section-${sectionIndex}`]: true, 'song-started': true };
+        if (courseSections().every((_, index) => progress[`song-section-${index}`])) progress.song = true;
+        all[song.id] = progress; storeProgress(all); fillCourse();
+    }
+    function markExercise(id) {
+        const all = savedProgress();
+        const key = id === 'song' ? 'song' : progressKey(currentSectionIndex, id);
+        all[song.id] = { ...all[song.id], [key]: true, [`${key}-started`]: true };
+        storeProgress(all); fillCourse();
+    }
+    function launchExercise(action) {
+        sequence = [...chordsForSong()];
+        chordIndex = 0; streak = 0; transitionComplete = false; chordMatchFrames = 0; stringPitchLatched = false;
+        mode = action === 'rhythm' ? 'tempo' : 'free';
+        $('#chordRail').replaceChildren();
+        delete $('#chordRail').dataset.sequence;
+        tempoBar = 0; tempoChordPassed = false; tempoMissedCount = 0;
+        const isChordDrill = action === 'chords';
+        if (action === 'rhythm') mode = 'tempo';
+        if (action === 'song') sequence = song?.guide?.sections?.flatMap(section => section.chords) || sequence;
+        $('#transitionTitle').textContent = isChordDrill ? 'Аккорды по струнам' : action === 'song' ? 'Играем песню' : action === 'rhythm' ? 'Ритм боя' : 'Переходы';
+        $('#transitionEyebrow').textContent = isChordDrill ? 'ОДИН АККОРД ЗА РАЗ' : 'ТРЕНАЖЁР ПЕРЕХОДОВ';
+        $('#transitionNextButton').hidden = true;
+        $('#transitionMicButton').hidden = false;
+        $('#transitionScreen').dataset.exercise = action;
+        courseScreen.hidden = true; $('#transitionScreen').hidden = false;
+        document.querySelectorAll('[data-transition-mode]').forEach(button => button.classList.toggle('active', button.dataset.transitionMode === mode));
+        $('#transitionTempoControl').hidden = mode !== 'tempo';
+        renderTransition();
+        $('#transitionLoader').classList.add('visible');
+        window.setTimeout(() => $('#transitionLoader').classList.remove('visible'), 520);
+        window.GuitarRU?.startMicrophone();
+        if (mode === 'tempo') startBeat(); else stopBeat();
+    }
+    function renderRail() {
+        const rail = $('#chordRail');
+        const railSequence = JSON.stringify(sequence);
+        if (rail.dataset.sequence !== railSequence) {
+            rail.dataset.sequence = railSequence;
+            rail.replaceChildren(...sequence.map((chord, index) => {
+                const item = document.createElement('div'); item.className = 'rail-chord'; item.dataset.index = String(index);
+                const diagram = document.createElement('div'); diagram.className = 'rail-diagram';
+                const svg = window.GuitarChords?.renderChordDiagram(chord, { size: 'small' });
+                if (svg) diagram.append(svg); else item.classList.add('unavailable');
+                const name = document.createElement('strong'); name.textContent = chord;
+                const check = document.createElement('span'); check.className = 'rail-check'; check.textContent = '✓';
+                item.append(diagram, name, check); return item;
+            }));
+        }
+        const current = rail.children[chordIndex];
+        [...rail.children].forEach((item, index) => {
+            item.classList.toggle('current', index === chordIndex);
+            item.classList.toggle('passed', index < chordIndex);
+        });
+        if (current) {
+            const viewport = rail.parentElement;
+            const itemRect = current.getBoundingClientRect();
+            const viewportRect = viewport.getBoundingClientRect();
+            const shift = itemRect.left + itemRect.width / 2 - (viewportRect.left + viewportRect.width / 2);
+            rail.style.transform = 'translate3d(' + -shift + 'px,0,0)';
+        }
+    }
+    function drawDiagram(chord) {
+        const svg = window.GuitarChords?.renderChordDiagram(chord, { size: 'large', passedStrings });
+        if (!svg) { $('#transitionDiagram').replaceChildren(); $('#transitionStatus').textContent = `Аппликатура аккорда ${chord} пока не добавлена`; return; }
+        $('#transitionDiagram').replaceChildren(svg);
+    }
+    function renderTransition() {
+        const chord = sequence[chordIndex];
+        if (!chord) { finishExercise(); return; }
+        const shape = window.GuitarChords?.requireShape(chord);
+        if (!shape) { $('#transitionStatus').textContent = `Нет проверенной аппликатуры для ${chord}`; return; }
+        $('#transitionChordName').textContent = chord;
+        $('#transitionNextChord').textContent = `Следующий: ${sequence[chordIndex + 1] || 'финиш'}`;
+        $('#transitionProgressLabel').textContent = `АККОРД ${chordIndex + 1} / ${sequence.length}`;
+        $('#transitionProgressPercent').textContent = `${Math.round(chordIndex / sequence.length * 100)}%`;
+        $('#transitionProgressBar').style.width = `${chordIndex / sequence.length * 100}%`;
+        $('#transitionScreen').classList.toggle('string-mode', $('#transitionScreen').dataset.exercise === 'chords');
+        $('#transitionScreen').classList.toggle('tempo-mode', mode === 'tempo');
+        $('#transitionStreak strong').textContent = streak;
+        $('#transitionStreak').classList.toggle('streak-hot', streak >= 2);
+        const playable = shape.frets.map((fret, index) => fret === null ? -1 : index).filter(index => index >= 0);
+        $('#transitionStringMarks').replaceChildren(...shape.frets.map((fret, index) => {
+            const mark = document.createElement('span');
+            mark.className = `string-mark${fret === null ? ' muted' : passedStrings.has(index) ? ' passed' : ''}`;
+            mark.textContent = fret === null ? '×' : passedStrings.has(index) ? '✓' : String(6 - index);
+            return mark;
+        }));
+        [...$('#chordDots').children].forEach((dot, index) => dot.classList.toggle('filled', playable.length > 0 && index < Math.ceil(passedStrings.size / playable.length * 3)));
+        renderRail(); drawDiagram(chord);
+        $('#transitionHint').textContent = $('#transitionScreen').dataset.exercise === 'chords' ? 'Играйте аккорд по одной струне' : 'Для начала сыграйте аккорд';
+        $('#transitionStatus').textContent = $('#transitionScreen').dataset.exercise === 'chords' ? `Сыграйте ноты аккорда ${chord}` : `Сыграйте аккорд ${chord}`;
+    }
+    function startBeat({ preserveChord = false } = {}) {
+        stopBeat();
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) { $('#transitionStatus').textContent = 'Метроном недоступен в этом браузере'; return; }
+        try {
+            beatContext ||= new AudioContextClass();
+            beatContext.resume().catch(() => {});
+        } catch { $('#transitionStatus').textContent = 'Не удалось запустить метроном'; return; }
+
+        const bpm = Number($('#transitionTempo').value);
+        $('#transitionTempoValue').textContent = `${bpm} BPM`;
+        $('#transitionScreen').classList.add('tempo-mode');
+        $('#beatPulse').classList.add('running');
+        tempoBar = 0;
+        if (!preserveChord) tempoChordPassed = false;
+        beatNumber = 0; lastVisualBeat = -1;
+        // AudioContext clock plus a short lookahead keeps clicks stable when the UI thread stutters.
+        nextBeatTime = beatContext.currentTime + 0.12;
+        beatOrigin = nextBeatTime;
+        beatTimer = window.setInterval(scheduleBeats, 25);
+        beatAnimation = window.requestAnimationFrame(updateBeatVisual);
+    }
+    function scheduleBeats() {
+        if (!beatContext || beatContext.state !== 'running') return;
+        const secondsPerBeat = 60 / Number($('#transitionTempo').value);
+        const scheduleThrough = beatContext.currentTime + 0.12;
+        while (nextBeatTime < scheduleThrough) {
+            scheduleClick(nextBeatTime, beatNumber % 4 === 0);
+            nextBeatTime += secondsPerBeat;
+            beatNumber += 1;
+        }
+    }
+    function scheduleClick(time, accented) {
+        const oscillator = beatContext.createOscillator();
+        const gain = beatContext.createGain();
+        oscillator.type = 'sine'; oscillator.frequency.value = accented ? 1046 : 784;
+        gain.gain.setValueAtTime(0.0001, time);
+        gain.gain.exponentialRampToValueAtTime(accented ? 0.075 : 0.045, time + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.045);
+        oscillator.connect(gain).connect(beatContext.destination);
+        oscillator.start(time); oscillator.stop(time + 0.05);
+    }
+    function updateBeatVisual() {
+        if (!beatContext || $('#transitionScreen').hidden || mode !== 'tempo') return;
+        const beatDuration = 60 / Number($('#transitionTempo').value);
+        // Use the scheduled timeline origin, not setInterval timing, for bar boundaries and UI progress.
+        const progressBeats = Math.max(0, (beatContext.currentTime - beatOrigin) / beatDuration);
+        const absoluteBeat = Math.floor(progressBeats);
+        const activeBar = Math.floor(absoluteBeat / 4);
+        if (activeBar > tempoBar) onTempoBar(activeBar);
+        if (transitionComplete) return;
+        if (absoluteBeat !== lastVisualBeat) {
+            lastVisualBeat = absoluteBeat;
+            const pulse = $('#beatPulse'); pulse.classList.remove('tick'); void pulse.offsetWidth; pulse.classList.add('tick');
+        }
+        const withinBar = (progressBeats % 4) / 4;
+        const progress = Math.min(1, (chordIndex + withinBar) / Math.max(1, sequence.length));
+        $('#transitionProgressPercent').textContent = `${Math.floor(progress * 100)}%`;
+        $('#transitionProgressBar').style.width = `${progress * 100}%`;
+        beatAnimation = window.requestAnimationFrame(updateBeatVisual);
+    }
+    function onTempoBar(activeBar) {
+        while (tempoBar < activeBar && !transitionComplete) {
+            const previousIndex = chordIndex;
+            const hit = tempoChordPassed;
+            if (!hit) {
+                $('#chordRail').children[previousIndex]?.classList.add('missed');
+                streak = 0; tempoMissedCount += 1;
+            }
+            tempoChordPassed = false;
+            chordIndex += 1;
+            tempoBar += 1;
+            if (chordIndex >= sequence.length) { finishExercise({ passed: tempoMissedCount === 0 }); return; }
+            renderTransition();
+            $('#transitionStatus').textContent = hit ? '✓ Отлично! Следующий аккорд' : 'Аккорд пропущен — попробуй следующий';
+        }
+    }
+    function stopBeat() {
+        if (beatTimer) clearInterval(beatTimer);
+        if (beatAnimation) cancelAnimationFrame(beatAnimation);
+        beatTimer = beatAnimation = 0;
+        $('#beatPulse').classList.remove('running', 'tick');
+    }
+    function checkChordPitch({ midi, chroma, attack }) {
+        if ($('#transitionScreen').hidden || transitionComplete) return;
+        if (audioDebugEnabled && chroma) $('#audioDebug').textContent = chroma.map((value, pc) => `${['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][pc]} ${value.toFixed(2)}`).join('   ');
+        const chord = sequence[chordIndex]; if (!chord) return;
+        const shape = window.GuitarChords?.requireShape(chord);
+        if (!shape) { $('#transitionStatus').textContent = `Аппликатура аккорда ${chord} пока не добавлена`; return; }
+        const frets = shape.frets;
+        const capo = song?.guide?.sections?.[currentSectionIndex]?.capo || 0;
+        const exercise = $('#transitionScreen').dataset.exercise;
+        if (exercise !== 'chords') {
+            if (mode === 'tempo' && tempoChordPassed) return;
+            const notes = window.GuitarChords.midiNotes(chord, BASE_MIDI, capo);
+            const match = window.GuitarAudioAPI.scoreChord(chroma, notes);
+            chordMatchFrames = match.score >= window.GuitarAudioAPI.thresholds.chordMatch && match.activeNotes >= 2 ? chordMatchFrames + 1 : 0;
+            if (chordMatchFrames < window.GuitarAudioAPI.thresholds.chordFrames) return;
+            chordMatchFrames = 0; passedStrings = new Set(frets.map((fret, index) => fret === null ? -1 : index).filter(index => index >= 0));
+            const successMessage = `✓ Аккорд ${chord} распознан`;
+            streak += 1; tgHaptic('success');
+            if (mode === 'tempo') {
+                tempoChordPassed = true;
+                $('#chordRail .rail-chord.current')?.classList.add('tempo-hit');
+                renderTransition();
+                $('#transitionStatus').textContent = successMessage;
+                $('#transitionStreak').classList.toggle('streak-hot', streak >= 2);
+                return;
+            }
+            if (chordIndex === sequence.length - 1) markExercise(exercise === 'song' ? 'song' : exercise === 'rhythm' ? 'rhythm' : 'transitions');
+            if (autoAdvance) setTimeout(nextChord, 520); else { $('#transitionNextButton').hidden = false; $('#transitionNextButton').onclick = nextChord; }
+            renderTransition(); $('#transitionStatus').textContent = successMessage; return;
+        }
+        if (attack) stringPitchLatched = false;
+        if (!Number.isFinite(midi)) { stringPitchLatched = false; return; }
+        if (stringPitchLatched) return;
+        const pitchClass = ((Math.round(midi) % 12) + 12) % 12;
+        const candidates = frets.map((fret, index) => fret === null ? null : { index, midi: BASE_MIDI[index] + fret + capo }).filter(Boolean).filter(note => !passedStrings.has(note.index) && note.midi % 12 === pitchClass);
+        const nearest = candidates.map(note => ({ ...note, targetMidi: note.midi + 12 * Math.round((midi - note.midi) / 12) })).sort((a, b) => Math.abs(midi - a.targetMidi) - Math.abs(midi - b.targetMidi))[0];
+        const cents = nearest ? window.GuitarAudioAPI.centsFromNearest(midi, candidates.map(note => note.midi)) : Infinity;
+        if (Math.abs(cents) > window.GuitarAudioAPI.thresholds.centsTolerance) return;
+        const target = nearest?.index ?? -1;
+        if (target < 0) {
+            if (autoAdvance) $('#transitionStatus').textContent = 'Пока не совпало — сыграй следующую ноту аккорда';
+            return;
+        }
+        passedStrings.add(target); streak += 1;
+        stringPitchLatched = true;
+        tgHaptic('impact');
+        const required = frets.map((fret, index) => fret === null ? -1 : index).filter(index => index >= 0);
+        $('#transitionStatus').textContent = `✓ Струна ${6 - target} звучит верно`;
+        $('#transitionStreak strong').textContent = streak;
+        $('#transitionScreen').classList.add('correct-flash'); setTimeout(() => $('#transitionScreen').classList.remove('correct-flash'), 240);
+        drawDiagram(chord);
+        $('#transitionStringMarks').children[target]?.classList.add('passed');
+        if (passedStrings.size === required.length) {
+            $('#transitionStatus').textContent = `✓ Аккорд ${chord}!`;
+            $('#transitionChordName').classList.add('chord-complete');
+            const exerciseId = exercise === 'chords' ? 'chords' : exercise === 'song' ? 'song' : exercise === 'rhythm' ? 'rhythm' : 'transitions';
+            if (chordIndex === sequence.length - 1) markExercise(exerciseId);
+            if (autoAdvance) setTimeout(nextChord, 520);
+            else { $('#transitionNextButton').hidden = false; $('#transitionNextButton').onclick = nextChord; }
+        }
+    }
+    function nextChord() {
+        $('#transitionChordName').classList.remove('chord-complete');
+        passedStrings = new Set(); chordMatchFrames = 0; stringPitchLatched = false; chordIndex += 1; $('#transitionNextButton').hidden = true;
+        if (chordIndex >= sequence.length) finishExercise(); else renderTransition();
+    }
+    function finishExercise({ passed = true } = {}) {
+        transitionComplete = true; stopBeat();
+        if (mode === 'tempo' && passed) {
+            const exercise = $('#transitionScreen').dataset.exercise;
+            markExercise(exercise === 'song' ? 'song' : exercise === 'rhythm' ? 'rhythm' : 'transitions');
+        }
+        $('#transitionProgressPercent').textContent = '100%'; $('#transitionProgressBar').style.width = '100%';
+        $('#transitionStatus').textContent = passed ? 'Упражнение пройдено! Отличная серия 🔥' : 'Есть пропуски — повтори упражнение, чтобы пройти его';
+        $('#transitionChordName').textContent = passed ? '✓' : '↻'; $('#transitionChordName').classList.toggle('chord-complete', passed);
+        $('#transitionNextButton').hidden = false; $('#transitionNextButton').textContent = passed ? 'К плану обучения' : 'Повторить';
+        $('#transitionNextButton').onclick = passed
+            ? () => { $('#transitionScreen').hidden = true; courseScreen.hidden = false; fillCourse(); }
+            : () => launchExercise($('#transitionScreen').dataset.exercise);
+        if (passed) tgHaptic('success');
+    }
+    function tgHaptic(kind) {
+        const h = window.Telegram?.WebApp?.HapticFeedback;
+        if (!h) return;
+        if (kind === 'success') h.notificationOccurred?.('success'); else h.impactOccurred?.('light');
+    }
+    function backToCourse() { stopBeat(); $('#transitionScreen').hidden = true; courseScreen.hidden = false; fillCourse(); }
+
+    document.querySelector('[data-course-back]').addEventListener('click', () => { courseScreen.hidden = true; $('#songsScreen').hidden = false; });
+    document.querySelector('[data-transition-back]').addEventListener('click', backToCourse);
+    $('#transitionTunerButton').addEventListener('click', () => { $('#transitionScreen').hidden = true; $('#tunerScreen').hidden = false; });
+    $('#transitionMicButton').addEventListener('click', () => window.GuitarRU?.startMicrophone());
+    $('#transitionAuto').addEventListener('change', event => { autoAdvance = event.target.checked; });
+    $('#transitionTempo').addEventListener('input', () => { if (mode === 'tempo') startBeat({ preserveChord: true }); });
+    document.querySelectorAll('[data-transition-mode]').forEach(button => button.addEventListener('click', () => {
+        mode = button.dataset.transitionMode;
+        document.querySelectorAll('[data-transition-mode]').forEach(item => item.classList.toggle('active', item === button));
+        $('#transitionTempoControl').hidden = mode !== 'tempo';
+        $('#transitionScreen').classList.toggle('tempo-mode', mode === 'tempo');
+        if (mode === 'tempo') { streak = 0; tempoMissedCount = 0; startBeat(); }
+        else stopBeat();
+    }));
+
+    window.GuitarTraining = {
+        selectSong(value) { song = value; currentSectionIndex = 0; fillCourse(); },
+        setSongPracticeStatus,
+        markSongSectionDone,
+        screenChanged(screenId) { if (screenId !== 'transitionScreen') stopBeat(); },
+        onAudioFrame: checkChordPitch
+    };
+})();

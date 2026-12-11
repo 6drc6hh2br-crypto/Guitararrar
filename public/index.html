@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#0a0a0f">
     <title>GuitarRU</title>
-    <link rel="stylesheet" href="style.css?v=cyberpunk-neon-17">
+    <link rel="stylesheet" href="style.css?v=2026-12-11.2">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -45,9 +45,10 @@
             <button id="instrumentSelect" class="instrument-select" type="button"><span>6-СТРУННАЯ</span><small id="tuning">СТАНДАРТ E A D G B E</small></button>
 
             <div class="tuning-display" aria-label="Индикатор высоты ноты">
-                <div class="note-sign note-flat">♭</div>
-                <div class="note-sign note-sharp">♯</div>
+                <span class="tuner-scale-label tuner-high">ВЫШЕ</span>
+                <span class="tuner-scale-label tuner-low">НИЖЕ</span>
                 <div id="meterNeedle" class="meter-needle" data-in-tune="false" aria-hidden="true"><span></span></div>
+                <span id="tunerInTuneCheck" class="tuner-in-tune-check" aria-hidden="true">✓</span>
             </div>
 
             <p id="micStatus" class="mic-status">Нажми «Включить микрофон» и сыграй любую струну</p>
@@ -103,6 +104,7 @@
 
             <div class="tuning-checkline"><span id="tuningCheckProgress">0 / 6</span><div id="tuningCheckMeter"><i></i></div><span>СТРУН В СТРОЮ</span></div>
             <p id="tuningCheckStatus" class="tuning-check-status" aria-live="polite">Сыграй подсвеченную струну — отмечу её прямо на гитаре.</p>
+            <button id="tunerRestartButton" class="tuner-restart-button" type="button" disabled>Начать заново</button>
 
             <div class="tuner-readout" aria-live="polite">
                 <strong id="detectedNote">—</strong>
@@ -208,6 +210,45 @@
             <p id="lessonModeHint" class="lesson-note">В режиме фрагментов отмечай аккорд после того, как сыграешь его. Переключись на ноты для проверки микрофоном.</p>
         </section>
 
+        <section id="courseScreen" class="screen course-screen" aria-labelledby="courseTitle" hidden>
+            <header class="course-header"><button class="back-button" type="button" data-course-back aria-label="К песням">‹</button><div><span class="course-kicker">ТВОЙ ПЛАН ОБУЧЕНИЯ</span><h1 id="courseTitle">Песня</h1><p id="courseArtist"></p></div></header>
+            <div class="course-song-summary"><span id="courseSongLevel"></span><p id="courseDescription"></p><div id="courseChordList" class="course-chord-list" aria-label="Аккорды песни"></div></div>
+            <div class="course-progress-card"><div><span>ПРОГРЕСС КУРСА <small id="courseProgressCount">0 / 0</small></span><strong id="courseProgressValue">0%</strong></div><div class="course-progress-track"><i id="courseProgressBar"></i></div></div>
+            <h2 class="course-section-title">Главы и упражнения</h2>
+            <div class="course-chapters" id="courseChapters"></div>
+            <section class="course-final-exercise" id="courseFinalExercise" aria-label="Итоговое упражнение"></section>
+        </section>
+
+        <section id="songPracticeScreen" class="screen song-practice-screen" aria-labelledby="songPracticeTitle" hidden>
+            <header class="song-practice-header"><button id="songPracticeBack" class="transition-close" type="button" aria-label="Назад к курсу">×</button><div><span class="course-kicker">РЕПЕТИЦИЯ ПЕСНИ</span><h1 id="songPracticeTitle"></h1><p id="songPracticeArtist"></p></div></header>
+            <nav id="songSectionTabs" class="song-section-tabs" aria-label="Части песни"></nav>
+            <div class="song-section-heading"><div><span>ТЕКУЩАЯ ЧАСТЬ</span><h2 id="songSectionName"></h2></div><strong id="songSectionProgress">0 / 0</strong></div>
+            <p id="songSectionDescription" class="song-section-description"></p>
+            <div class="song-beat-readout"><span id="songBeatState">ГОТОВ К ИГРЕ</span><strong id="songBarBeat">ТАКТ 1 · ДОЛЯ 1</strong></div>
+            <div id="songChordSequence" class="song-chord-sequence" aria-label="Последовательность аккордов"></div>
+            <div id="songStrumPattern" class="song-strum-pattern" aria-label="Бой песни"></div>
+            <div class="song-playback-progress" aria-hidden="true"><i id="songPlaybackProgress"></i></div>
+            <div class="song-tempo-card"><label for="songTempoSlider"><span>ТЕМП</span><strong id="songTempoLabel"></strong></label><input id="songTempoSlider" type="range" min="40" max="125" value="70"><div class="song-tempo-scale"><span>40%</span><span>100%</span><span>125%</span></div></div>
+            <div class="song-practice-controls"><button id="songRestartButton" class="song-restart" type="button" aria-label="С начала">↺</button><button id="songPlayToggle" class="song-play-toggle" type="button"><i>▶</i><span>Играть</span></button></div>
+            <p id="songPracticeHint" class="song-practice-hint" aria-live="polite">Аккорды будут сменяться в темпе песни</p>
+        </section>
+
+        <section id="transitionScreen" class="screen transition-screen" aria-labelledby="transitionTitle" hidden>
+            <div class="transition-loader" id="transitionLoader" aria-label="Загружаем упражнение"><i></i><i></i><i></i><span>Для начала сыграйте аккорд</span></div>
+            <header class="transition-header"><button class="transition-close" type="button" data-transition-back aria-label="Закрыть упражнение">×</button><div><span class="course-kicker" id="transitionEyebrow">ТРЕНАЖЁР АККОРДОВ</span><h1 id="transitionTitle">Переходы</h1></div></header>
+            <div class="transition-controls"><div class="mode-switch"><button type="button" data-transition-mode="free" class="active">Сыграй аккорд</button><button type="button" data-transition-mode="tempo">В темпе</button></div></div>
+            <div id="beatPulse" class="beat-pulse" aria-hidden="true"><i></i></div>
+            <p class="transition-hint" id="transitionHint">Играйте аккорд по одной струне</p>
+            <div class="chord-rail-viewport"><div id="chordRail" class="chord-rail"></div></div>
+            <div class="transition-feedback"><div id="transitionStreak" class="streak-badge">🔥 <strong>0</strong><span>серия</span></div><p id="transitionStatus" aria-live="polite">Включи микрофон и сыграй струны аккорда по одной</p></div>
+            <div class="transition-chord-card"><div class="transition-chord-copy"><span>ТЕКУЩИЙ АККОРД</span><strong id="transitionChordName">—</strong><small id="transitionNextChord">Следующий: —</small><div class="chord-dots" id="chordDots"><i></i><i></i><i></i></div></div><div id="transitionDiagram" class="transition-diagram"></div></div>
+            <div id="transitionStringMarks" class="transition-string-marks" aria-label="Сыгранные струны"></div>
+            <pre id="audioDebug" class="audio-debug" hidden></pre>
+            <div class="transition-tempo-control" id="transitionTempoControl" hidden><label for="transitionTempo">Темп <strong id="transitionTempoValue">75 BPM</strong></label><input id="transitionTempo" type="range" min="40" max="150" value="75"></div>
+            <div class="transition-progress"><div><span id="transitionProgressLabel">АККОРД 1 / 1</span><strong id="transitionProgressPercent">0%</strong></div><i><b id="transitionProgressBar"></b></i></div>
+            <div class="transition-footer"><label class="auto-switch"><input id="transitionAuto" type="checkbox" checked><span>Автомат.</span></label><div class="transition-footer-actions"><button id="transitionMicButton" class="transition-mic-small" type="button">Микрофон</button><button id="transitionTunerButton" class="transition-tuner" type="button">Тюнер</button><button id="transitionNextButton" class="secondary-action transition-next" type="button" hidden>Дальше</button></div></div>
+        </section>
+
         <section id="guideScreen" class="screen guide-screen guide-studio" aria-labelledby="guideHeading" hidden>
             <header class="guide-header studio-header">
                 <button id="guideBack" class="back-button" type="button" aria-label="Назад к песне">‹</button>
@@ -291,15 +332,18 @@
         <button class="nav-item" type="button" data-screen="tunerScreen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 2v3M4.5 5.5l2 2M19.5 5.5l-2 2M12 13l4-3M12 21v1"></path></svg><span>Настройка</span>
         </button>
-        <button id="guideNav" class="nav-item" type="button" data-screen="lessonScreen">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V5l14 7-14 7Z"></path><path d="M9 10v4m4-2v.1"></path></svg><span>ИГРАТЬ</span>
+        <button id="guideNav" class="nav-item" type="button" data-screen="courseScreen">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V5l14 7-14 7Z"></path><path d="M9 10v4m4-2v.1"></path></svg><span>Уроки</span>
         </button>
         <button class="nav-item" type="button" data-screen="toolsScreen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="M8 8v8M12 7v10M16 9v6"></path></svg><span>Инструменты</span>
         </button>
     </nav>
 
-    <script src="songs.js?v=cyberpunk-neon-17"></script>
-    <script src="app.js?v=cyberpunk-neon-17"></script>
+    <script src="songs.js?v=2026-12-11.2"></script>
+    <script src="chords.js?v=2026-12-11.2"></script>
+    <script src="training.js?v=2026-12-11.2"></script>
+    <script src="songview.js?v=2026-12-11.2"></script>
+    <script type="module" src="app.js?v=2026-12-11.2"></script>
 </body>
 </html>

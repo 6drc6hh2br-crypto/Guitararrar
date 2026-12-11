@@ -1,3 +1,4 @@
+import { MicrophoneEngine, estimatePitch, correctLessonOctave, buildChromagram } from './audio.js?v=2026-12-11.2';
 const tg = window.Telegram?.WebApp;
 
 if (tg) {
@@ -22,6 +23,8 @@ const detectedNote = document.getElementById('detectedNote');
 const centsReading = document.getElementById('centsReading');
 const targetNote = document.getElementById('targetNote');
 const meterNeedle = document.getElementById('meterNeedle');
+const tuningDisplay = document.querySelector('.tuning-display');
+const tunerRestartButton = document.getElementById('tunerRestartButton');
 const autoTuneToggle = document.getElementById('autoTuneToggle');
 const openGuideButton = document.getElementById('openGuideButton');
 const openSyncGuideButton = document.getElementById('openSyncGuideButton');
@@ -126,8 +129,8 @@ const performanceAudio = document.getElementById('performanceAudio');
 const performanceDialog = document.getElementById('performanceDialog');
 const lessonBeatPips = [...document.querySelectorAll('#lessonBeatPips i')];
 const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+const TUNER_NOTE_NAMES = ['До', 'До♯', 'Ре', 'Ре♯', 'Ми', 'Фа', 'Фа♯', 'Соль', 'Соль♯', 'Ля', 'Ля♯', 'Си'];
 const STANDARD_OPEN_STRING_MIDI = [40, 45, 50, 55, 59, 64];
-const ANALYSIS_WINDOW_SIZE = 3072;
 
 let selectedSongData = null;
 let selectedDifficulty = 'all';
@@ -138,6 +141,7 @@ let tuningCheckFrames = 0;
 let tuningCheckDone = new Set();
 let tuningCheckAutoTuneBefore = true;
 let audioContext = null;
+const microphoneEngine = new MicrophoneEngine();
 let referenceAudioContext = null;
 let microphoneStream = null;
 let analyser = null;
@@ -321,6 +325,7 @@ function createSongArtwork(song, index) {
 function showScreen(screenId) {
     if (screenId === 'guideScreen' && !guideSongData) return;
     if (screenId === 'lessonScreen' && !selectedSongData) return;
+    if (screenId === 'songPracticeScreen' && !selectedSongData) return;
     if (screenId !== 'lessonScreen') {
         lessonActive = false;
         if (livePracticeActive) stopLivePractice();
@@ -334,8 +339,14 @@ function showScreen(screenId) {
     document.querySelectorAll('.screen').forEach(screen => {
         screen.hidden = screen.id !== screenId;
     });
+    if (screenId === 'courseScreen' || screenId === 'transitionScreen') {
+        lessonActive = false;
+        window.GuitarTraining?.screenChanged(screenId);
+    }
+    if (screenId === 'songPracticeScreen') window.GuitarTraining?.screenChanged(screenId);
     document.querySelectorAll('.nav-item').forEach(item => {
-        const active = item.dataset.screen === screenId;
+        const activeScreen = screenId === 'songPracticeScreen' ? 'courseScreen' : screenId;
+        const active = item.dataset.screen === activeScreen;
         item.classList.toggle('active', active);
         if (active) item.setAttribute('aria-current', 'page');
         else item.removeAttribute('aria-current');
@@ -345,6 +356,11 @@ function showScreen(screenId) {
 
 document.querySelectorAll('.nav-item').forEach(item => {
     item.addEventListener('click', () => {
+        if (item.dataset.screen === 'courseScreen') {
+            if (selectedSongData) showScreen('courseScreen');
+            else showScreen('songsScreen');
+            return;
+        }
         if (item.dataset.screen === 'lessonScreen') {
             if (selectedSongData?.guide) startSongLesson(false, true);
             else showScreen('songsScreen');
@@ -390,6 +406,12 @@ function midiToNote(midi) {
     return `${pitchClass}${octave}`;
 }
 
+function midiToTunerNote(midi) {
+    const roundedMidi = Math.round(midi);
+    const pitchClass = ((roundedMidi % 12) + 12) % 12;
+    return `${TUNER_NOTE_NAMES[pitchClass]}${Math.floor(roundedMidi / 12) - 1}`;
+}
+
 function updateSongSetup(song, capo = selectedCapo) {
     if (!song) return;
     const strings = song.notes.map((note, index) => `${note}${Math.floor(getStringMidi(song, index) / 12) - 1}`).join('  ');
@@ -411,7 +433,7 @@ function updateTuningCheckUI() {
     tuningCheckMeter.style.width = `${(checkedCount / 6) * 100}%`;
     [...stringTargets.children].forEach((item, index) => {
         const isDone = tuningCheckDone.has(index);
-        const isCurrent = tuningCheckActive && index === selectedStringIndex;
+        const isCurrent = index === selectedStringIndex;
         item.classList.toggle('checked', isDone);
         item.classList.toggle('current', isCurrent);
         item.setAttribute('aria-pressed', String(isCurrent));
@@ -424,21 +446,21 @@ function updateTuningCheckUI() {
     if (!tuningCheckActive && checkedCount === 6) tuningCheckStatus.textContent = 'Гитара в строю. Все шесть струн отмечены на грифе.';
 }
 
-async function startTuningCheck() {
-    if (tuningCheckActive) {
+async function startTuningCheck(restart = false) {
+    if (tuningCheckActive && !restart) {
         stopTuningCheck(false);
         tuningCheckStatus.textContent = `Проверено ${tuningCheckDone.size} из 6 струн. Нажми кнопку, чтобы запустить проверку заново.`;
         return;
     }
     tuningCheckDone = new Set();
     tuningCheckFrames = 0;
-    tuningCheckAutoTuneBefore = autoTuneToggle.checked;
+    if (!tuningCheckActive) tuningCheckAutoTuneBefore = autoTuneToggle.checked;
     autoTuneToggle.checked = false;
     autoTuneToggle.disabled = true;
     selectedStringIndex = 0;
     tuningCheckActive = true;
     updateStringSelection();
-    tuningCheckStatus.textContent = `Сыграй подсвеченную 6-ю струну · цель ${midiToNote(getStringMidi(selectedSongData, selectedStringIndex))}. Если нота ниже — подтяни колок, если выше — ослабь.`;
+    tuningCheckStatus.textContent = `Сыграй подсвеченную 6-ю струну · цель ${midiToTunerNote(getStringMidi(selectedSongData, selectedStringIndex))}. Если нота ниже — подтяни колок, если выше — ослабь.`;
     if (!microphoneStream) await startMicrophone();
     if (!microphoneStream) {
         stopTuningCheck(false);
@@ -464,13 +486,14 @@ function advanceTuningCheck() {
     const checkedString = selectedStringIndex;
     tuningCheckDone.add(checkedString);
     tuningCheckFrames = 0;
+    tg?.HapticFeedback?.notificationOccurred?.('success');
     if (tuningCheckDone.size === 6) {
         stopTuningCheck(true);
         return;
     }
     selectedStringIndex = [0, 1, 2, 3, 4, 5].find(index => !tuningCheckDone.has(index));
     updateStringSelection();
-    const note = midiToNote(getStringMidi(selectedSongData, selectedStringIndex));
+    const note = midiToTunerNote(getStringMidi(selectedSongData, selectedStringIndex));
     tuningCheckStatus.textContent = `✓ ${6 - checkedString}-я струна в строю. Теперь сыграй ${6 - selectedStringIndex}-ю · цель ${note}.`;
 }
 
@@ -485,13 +508,16 @@ function updateStringSelection() {
     [...stringTargets.children].forEach((button, index) => {
         button.setAttribute('aria-pressed', String(index === selectedStringIndex));
     });
+    tuningDisplay.classList.remove('in-tune');
+    meterNeedle.dataset.inTune = 'false';
     document.querySelectorAll('.tuning-peg, .guitar-string').forEach(part => {
         part.classList.toggle('active', Number(part.dataset.stringIndex) === selectedStringIndex);
+        if (part.classList.contains('tuning-peg')) part.classList.remove('in-tune');
     });
     updateTargetLabel();
     updateTuningCheckUI();
     if (tuningCheckActive) {
-        const note = midiToNote(getStringMidi(selectedSongData, selectedStringIndex));
+        const note = midiToTunerNote(getStringMidi(selectedSongData, selectedStringIndex));
         tuningCheckStatus.textContent = `Сыграй ${6 - selectedStringIndex}-ю струну · цель ${note}.`;
     }
 }
@@ -504,8 +530,8 @@ function renderStringTargets() {
         button.className = 'string-target';
         button.type = 'button';
         button.dataset.stringIndex = String(index);
-        button.textContent = midiToNote(midi);
-        button.setAttribute('aria-label', `${6 - index}-я струна, ${midiToNote(midi)}`);
+        button.textContent = midiToTunerNote(midi);
+        button.setAttribute('aria-label', `${6 - index}-я струна, ${midiToTunerNote(midi)}`);
         button.setAttribute('aria-pressed', String(index === selectedStringIndex));
         button.addEventListener('click', () => {
             selectedStringIndex = index;
@@ -521,7 +547,7 @@ function renderStringTargets() {
 function updateTargetLabel() {
     const midi = getStringMidi(selectedSongData, selectedStringIndex);
     const frequency = midiToFrequency(midi) * ((selectedSongData?.referenceAHz || 440) / 440);
-    targetNote.textContent = `${6 - selectedStringIndex}-я струна · цель ${midiToNote(midi)} · ${frequency.toFixed(1)} Гц`;
+    targetNote.textContent = `${6 - selectedStringIndex}-я струна · цель ${midiToTunerNote(midi)} · ${frequency.toFixed(1)} Гц`;
 }
 
 function selectSong(song) {
@@ -536,6 +562,7 @@ function selectSong(song) {
     tuningCheckDone = new Set();
     tuningCheckActive = false;
     tuningCheckFrames = 0;
+    tunerRestartButton.disabled = false;
     selectedSong.textContent = `${song.artist} — ${song.title}`;
     tuningNote.textContent = song.note;
     updateSongSetup(song);
@@ -562,48 +589,10 @@ function selectSong(song) {
     renderStringTargets();
     renderTuningCheck();
     resetReading();
-    showScreen('tunerScreen');
+    window.GuitarTraining?.selectSong(song);
+    window.GuitarSongView?.selectSong(song);
+    showScreen(window.GuitarTraining ? 'courseScreen' : 'tunerScreen');
 }
-
-const CHORD_FINGERINGS = {
-    A7: [null, 0, 2, 0, 2, 0],
-    Bb: [null, 1, 3, 3, 3, 1],
-    Dm: [null, null, 0, 2, 3, 1],
-    Dm7: [null, null, 0, 2, 1, 1],
-    D: [null, null, 0, 2, 3, 2],
-    Gm: [3, 5, 5, 3, 3, 3],
-    A: [null, 0, 2, 2, 2, 0],
-    Am: [null, 0, 2, 2, 1, 0],
-    Bm: [null, 2, 4, 4, 3, 2],
-    C: [null, 3, 2, 0, 1, 0],
-    'C#m': [null, 4, 6, 6, 5, 4],
-    E: [0, 2, 2, 1, 0, 0],
-    Em: [0, 2, 2, 0, 0, 0],
-    F: [1, 3, 3, 2, 1, 1],
-    'F#m': [2, 4, 4, 2, 2, 2],
-    'F#': [2, 4, 4, 3, 2, 2],
-    G: [3, 2, 0, 0, 0, 3]
-};
-
-const CHORD_FINGER_NUMBERS = {
-    A7: [null, null, 2, null, 3, null],
-    Bb: [null, 1, 3, 4, 2, 1],
-    Am: [null, null, 2, 3, 1, null],
-    A: [null, null, 1, 2, 3, null],
-    Bm: [null, 1, 3, 4, 2, 1],
-    C: [null, 3, 2, null, 1, null],
-    'C#m': [null, 1, 3, 4, 2, 1],
-    D: [null, null, null, 1, 3, 2],
-    Dm: [null, null, null, 2, 3, 1],
-    Dm7: [null, null, null, 2, 1, 1],
-    E: [null, 2, 3, 1, null, null],
-    Em: [null, 2, 3, null, null, null],
-    F: [1, 3, 4, 2, 1, 1],
-    'F#': [1, 3, 4, 2, 1, 1],
-    'F#m': [1, 3, 4, 1, 1, 1],
-    G: [2, 1, null, null, null, 3],
-    Gm: [1, 3, 4, 1, 1, 1]
-};
 
 function getCalibrationStorageKey() {
     return `guitarru:guide:${guideSongData.id}:${guideSectionSelect.value || 0}`;
@@ -858,53 +847,10 @@ function animateGuidePlayback() {
 }
 
 function drawChord(name, target = chordDiagram, activeStringIndex = null, stringPassed = false) {
-    const fingering = CHORD_FINGERINGS[name];
-    if (!fingering) {
-        target.textContent = '';
-        return;
-    }
-    const fretted = fingering.filter(fret => fret > 0);
-    const firstFret = fretted.length && Math.min(...fretted) > 1 ? Math.min(...fretted) : 1;
-    const fretTop = 44;
-    const fretHeight = 47;
-    const left = 43;
-    const stringGap = 54;
-    const right = left + stringGap * 5;
-    const fingerNumbers = CHORD_FINGER_NUMBERS[name] || [];
-    let markup = '<svg viewBox="0 0 360 330" role="img" aria-label="Аппликатура аккорда ' + name + '">';
-    markup += '<defs><linearGradient id="fretboardWood" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#51362e"/><stop offset=".5" stop-color="#302724"/><stop offset="1" stop-color="#1d2027"/></linearGradient></defs>';
-    markup += `<rect x="${left - 21}" y="${fretTop - 8}" width="${right - left + 42}" height="${fretHeight * 5 + 16}" rx="12" fill="url(#fretboardWood)" stroke="#5d514b" stroke-width="2"/>`;
-    for (let stringIndex = 0; stringIndex < 6; stringIndex += 1) {
-        const x = left + stringIndex * stringGap;
-        const activeClass = stringIndex === activeStringIndex ? (stringPassed ? ' chord-string-passed' : ' chord-string-active') : '';
-        const stringWidth = 1.5 + (5 - stringIndex) * 0.42;
-        markup += stringIndex === activeStringIndex ? `<rect class="active-string-lane" x="${x - 13}" y="${fretTop - 8}" width="26" height="${fretHeight * 5 + 16}" rx="12"/>` : '';
-        markup += `<line class="chord-string${activeClass}" data-string-index="${stringIndex}" x1="${x}" y1="${fretTop}" x2="${x}" y2="${fretTop + fretHeight * 5}" stroke="#c2c1bd" stroke-width="${stringWidth}"/>`;
-        const fret = fingering[stringIndex];
-        markup += fret === null
-            ? `<text x="${x}" y="25" text-anchor="middle" fill="#b7bfce" font-size="21" font-weight="700">×</text>`
-            : fret === 0
-                ? `<circle cx="${x}" cy="25" r="8" fill="none" stroke="#d7dce0" stroke-width="2.5"/>`
-                : '';
-    }
-    for (let fretLine = 0; fretLine <= 5; fretLine += 1) {
-        const y = fretTop + fretLine * fretHeight;
-        markup += `<line x1="${left - 18}" y1="${y}" x2="${right + 18}" y2="${y}" stroke="${fretLine === 0 && firstFret === 1 ? '#f2f3f5' : '#898078'}" stroke-width="${fretLine === 0 && firstFret === 1 ? 5 : 2}"/>`;
-    }
-    if (firstFret > 1) markup += `<text x="4" y="${fretTop + 1.5 * fretHeight}" fill="#d5d6dc" font-size="15" font-weight="700">${firstFret}</text>`;
-    fingering.forEach((fret, stringIndex) => {
-        if (fret === null || fret === 0) return;
-        const x = left + stringIndex * stringGap;
-        const y = fretTop + (fret - firstFret + 0.5) * fretHeight;
-        const activeFinger = stringIndex === activeStringIndex ? ' lesson-finger-active' : '';
-        markup += `<circle class="lesson-finger-dot${activeFinger}" cx="${x}" cy="${y}" r="15" fill="#f2f3f5" stroke="#16171a" stroke-width="2"/><text x="${x}" y="${y + 6}" text-anchor="middle" fill="#25262b" font-size="17" font-weight="800">${fingerNumbers[stringIndex] || ''}</text>`;
-    });
-    for (let stringIndex = 0; stringIndex < 6; stringIndex += 1) {
-        const x = left + stringIndex * stringGap;
-        markup += `<text x="${x}" y="${fretTop + fretHeight * 5 + 31}" text-anchor="middle" fill="#d5d6dc" font-size="14" font-weight="700">${6 - stringIndex}</text>`;
-    }
-    markup += '</svg>';
-    target.innerHTML = markup;
+    const passedStrings = stringPassed && activeStringIndex !== null ? new Set([activeStringIndex]) : new Set();
+    const svg = window.GuitarChords?.renderChordDiagram(name, { size: 'large', activeStringIndex, passedStrings });
+    if (!svg) { target.replaceChildren(); return; }
+    target.replaceChildren(svg);
 }
 
 function buildLessonSteps(song) {
@@ -918,7 +864,7 @@ function buildLessonSteps(song) {
     const chords = selectedChords;
     const steps = [];
     chords.forEach((chord, chordIndex) => {
-        const fingering = CHORD_FINGERINGS[chord];
+        const fingering = window.GuitarChords?.requireShape(chord)?.frets;
         if (!fingering) return;
         fingering.forEach((fret, stringIndex) => {
             if (fret === null) return;
@@ -1482,7 +1428,7 @@ async function playLessonTrack() {
         let beatCursor = 0;
         lessonPlaybackTimeline = [];
         chords.forEach((chord, chordIndex) => {
-            const fingering = CHORD_FINGERINGS[chord];
+            const fingering = window.GuitarChords?.requireShape(chord)?.frets;
             const chordBeats = section?.chordBeats?.[chordIndex] || beatsPerChord;
             lessonPlaybackTimeline.push({ chord, startBeat: beatCursor, beats: chordBeats });
             if (fingering) {
@@ -1699,7 +1645,7 @@ function handleGuideLivePitch(frequency) {
     }
     guideLearningScored = true;
     const chord = guideEvents[guideEventIndex].chord;
-    const fingering = CHORD_FINGERINGS[chord];
+    const fingering = window.GuitarChords?.requireShape(chord)?.frets;
     if (!fingering) {
         guidePitchStatus.textContent = `Не нашёл схему аккорда ${chord}`;
         return;
@@ -2117,87 +2063,14 @@ autoTuneToggle.addEventListener('change', () => {
 function resetReading() {
     detectedNote.textContent = '—';
     centsReading.textContent = 'Ожидаю звук';
-    meterNeedle.style.left = '50%';
+    meterNeedle.style.top = '50%';
     meterNeedle.dataset.inTune = 'false';
-}
-
-function estimatePitch(samples, sampleRate) {
-    let energy = 0;
-    for (let index = 0; index < ANALYSIS_WINDOW_SIZE; index += 1) {
-        energy += samples[index] * samples[index];
-    }
-    const rms = Math.sqrt(energy / ANALYSIS_WINDOW_SIZE);
-    if (rms < 0.008) return { frequency: null, reason: 'quiet' };
-
-    const minLag = Math.floor(sampleRate / 1000);
-    const maxLag = Math.min(Math.floor(sampleRate / 65), Math.floor(ANALYSIS_WINDOW_SIZE / 2));
-    const difference = new Float64Array(maxLag + 1);
-    const normalizedDifference = new Float64Array(maxLag + 1);
-    let runningDifference = 0;
-
-    for (let lag = 1; lag <= maxLag; lag += 1) {
-        let sum = 0;
-        const limit = ANALYSIS_WINDOW_SIZE - lag;
-        for (let index = 0; index < limit; index += 2) {
-            const delta = samples[index] - samples[index + lag];
-            sum += delta * delta;
-        }
-        difference[lag] = sum;
-        runningDifference += sum;
-        normalizedDifference[lag] = runningDifference === 0 ? 1 : (sum * lag) / runningDifference;
-    }
-
-    let bestLag = -1;
-    for (let lag = minLag; lag < maxLag; lag += 1) {
-        if (normalizedDifference[lag] < 0.16 && normalizedDifference[lag] <= normalizedDifference[lag + 1]) {
-            bestLag = lag;
-            break;
-        }
-    }
-
-    if (bestLag === -1) {
-        let bestValue = Infinity;
-        for (let lag = minLag; lag <= maxLag; lag += 1) {
-            if (normalizedDifference[lag] < bestValue) {
-                bestValue = normalizedDifference[lag];
-                bestLag = lag;
-            }
-        }
-        if (bestValue > 0.35) return { frequency: null, reason: 'unclear' };
-    }
-
-    const previous = normalizedDifference[Math.max(1, bestLag - 1)];
-    const current = normalizedDifference[bestLag];
-    const next = normalizedDifference[Math.min(maxLag, bestLag + 1)];
-    const curvature = previous - (2 * current) + next;
-    const adjustment = curvature === 0 ? 0 : (0.5 * (previous - next)) / curvature;
-    const refinedLag = bestLag + Math.max(-1, Math.min(1, adjustment));
-    return { frequency: sampleRate / refinedLag, reason: null };
-}
-
-// YIN can lock to the second harmonic when the fundamental is weak. Only
-// correct an octave error when the lesson's expected fundamental is present.
-function correctLessonOctave(samples, detectedFrequency, targetFrequency) {
-    if (!targetFrequency || Math.abs(Math.abs(Math.log2(detectedFrequency / targetFrequency)) - 1) > 0.055) return detectedFrequency;
-    const magnitudeAt = frequency => {
-        const omega = (2 * Math.PI * frequency) / audioContext.sampleRate;
-        const coefficient = 2 * Math.cos(omega);
-        let previous = 0;
-        let previousPrevious = 0;
-        for (let index = 0; index < ANALYSIS_WINDOW_SIZE; index += 1) {
-            const current = samples[index] + coefficient * previous - previousPrevious;
-            previousPrevious = previous;
-            previous = current;
-        }
-        return Math.sqrt(Math.max(0, previous * previous + previousPrevious * previousPrevious - coefficient * previous * previousPrevious));
-    };
-    let targetFundamental = 0;
-    for (let cents = -35; cents <= 35; cents += 10) targetFundamental = Math.max(targetFundamental, magnitudeAt(targetFrequency * (2 ** (cents / 1200))));
-    return targetFundamental > magnitudeAt(detectedFrequency) * 0.035 ? targetFrequency : detectedFrequency;
+    tuningDisplay.classList.remove('in-tune');
+    document.querySelectorAll('.tuning-peg').forEach(peg => peg.classList.remove('in-tune'));
 }
 
 function analyzeMicrophone() {
-    if (!analyser || !audioContext || !sampleBuffer) return;
+    if (!microphoneEngine.analyser) return;
     if (performance.now() < microphoneIgnoreUntil) {
         lessonCorrectFrames = 0;
         lessonDetectedNote.textContent = '♪';
@@ -2210,16 +2083,20 @@ function analyzeMicrophone() {
         }
         return;
     }
-    analyser.getFloatTimeDomainData(sampleBuffer);
-    const result = estimatePitch(sampleBuffer, audioContext.sampleRate);
+    const frame = microphoneEngine.read();
+    if (!frame) return;
+    sampleBuffer = frame.samples;
+    const result = estimatePitch(frame.samples, frame.sampleRate);
+    const chroma = buildChromagram(frame.spectrum, frame.sampleRate);
     if (!result.frequency) {
+        window.GuitarTraining?.onAudioFrame({ midi: null, chroma, attack: frame.attack });
         detectedNote.textContent = '—';
         centsReading.textContent = result.reason === 'quiet' ? 'Сыграй выбранную струну' : 'Сыграй одну струну чище';
         lessonDetectedNote.textContent = '—';
         lessonCentsReading.textContent = lessonActive && lessonMode === 'note'
             ? (result.reason === 'quiet' ? 'Жду звук струны' : 'Сыграй одну струну чище')
             : 'Жду звук струны';
-        meterNeedle.style.left = '50%';
+        meterNeedle.style.top = '50%';
         lessonMeterNeedle.style.left = '50%';
         lessonFrequencyLine?.setAttribute('data-state', 'waiting');
         lessonFrequencyHistory.push(0);
@@ -2227,13 +2104,15 @@ function analyzeMicrophone() {
         if (lessonFrequencyPath) lessonFrequencyPath.setAttribute('d', lessonFrequencyHistory.map((value, index) => `${index ? 'L' : 'M'}${(index / 41) * 220} ${29 - value}`).join(' '));
         if (tuningCheckActive) {
             tuningCheckFrames = 0;
-            tuningCheckStatus.textContent = `Жду ${6 - selectedStringIndex}-ю струну · ${midiToNote(getStringMidi(selectedSongData, selectedStringIndex))}. Сыграй только её.`;
+            tuningCheckStatus.textContent = `Жду ${6 - selectedStringIndex}-ю струну · ${midiToTunerNote(getStringMidi(selectedSongData, selectedStringIndex))}. Сыграй только её.`;
         }
         if (guideLearningActive && !guideAudio.paused) {
             guideDetectedNote.textContent = '—';
             guidePitchStatus.textContent = guideHeadphonesToggle.checked ? 'Жду твою гитару · сыграй текущий аккорд' : 'Надень наушники для проверки без эха записи';
         }
         meterNeedle.dataset.inTune = 'false';
+        tuningDisplay.classList.remove('in-tune');
+        document.querySelectorAll('.tuning-peg').forEach(peg => peg.classList.remove('in-tune'));
         lessonCorrectFrames = 0;
         if (lessonActive && !lessonStepPassed) {
             lessonStatus.classList.remove('correct');
@@ -2246,11 +2125,11 @@ function analyzeMicrophone() {
 
     const lessonStep = lessonActive ? lessonSteps[lessonStepIndex] : null;
     if (lessonStep && !lessonStepPassed) updateLessonFlow('check');
-    const targetMidi = lessonStep?.midi ?? getStringMidi(selectedSongData, selectedStringIndex);
     const pitchRatio = lessonStep?.pitchRatio ?? ((selectedSongData?.referenceAHz || 440) / 440);
-    const targetFrequency = midiToFrequency(targetMidi) * pitchRatio;
-    const detectedFrequency = lessonStep ? correctLessonOctave(sampleBuffer, result.frequency, targetFrequency) : result.frequency;
+    const lessonTargetFrequency = lessonStep ? midiToFrequency(lessonStep.midi) * pitchRatio : 0;
+    const detectedFrequency = lessonStep ? correctLessonOctave(sampleBuffer, result.frequency, lessonTargetFrequency, audioContext.sampleRate) : result.frequency;
     const midi = 69 + (12 * Math.log2(detectedFrequency / 440));
+    window.GuitarTraining?.onAudioFrame({ midi, chroma, attack: frame.attack });
     if (!lessonStep && autoTuneToggle.checked) {
         let closestString = 0;
         let closestDistance = Infinity;
@@ -2267,13 +2146,17 @@ function analyzeMicrophone() {
         }
     }
 
+    // Auto mode can change the active string from this very sample, so cents must use the new target.
+    const targetMidi = lessonStep?.midi ?? getStringMidi(selectedSongData, selectedStringIndex);
+    const targetFrequency = midiToFrequency(targetMidi) * pitchRatio;
     const targetCents = 1200 * Math.log2(detectedFrequency / targetFrequency);
-    detectedNote.textContent = midiToNote(midi);
+    detectedNote.textContent = midiToTunerNote(midi);
     lessonDetectedNote.textContent = midiToNote(midi);
     if (Math.abs(targetCents) <= 5) centsReading.textContent = 'В строю';
     else if (targetCents < 0) centsReading.textContent = `Ниже цели на ${Math.round(Math.abs(targetCents))} центов`;
     else centsReading.textContent = `Выше цели на ${Math.round(targetCents)} центов`;
-    meterNeedle.style.left = `${50 + Math.max(-48, Math.min(48, targetCents))}%`;
+    const needleOffset = Math.max(-45, Math.min(45, targetCents));
+    meterNeedle.style.top = `${50 - needleOffset * 0.68}%`;
     lessonCentsReading.textContent = Math.abs(targetCents) <= 5
         ? 'Попал в ноту'
         : targetCents < 0 ? `Ниже на ${Math.round(Math.abs(targetCents))} центов` : `Выше на ${Math.round(targetCents)} центов`;
@@ -2285,9 +2168,12 @@ function analyzeMicrophone() {
         lessonFrequencyPath?.setAttribute('d', lessonFrequencyHistory.map((value, index) => `${index ? 'L' : 'M'}${(index / 41) * 220} ${29 - value}`).join(' '));
         lessonFrequencyLine.setAttribute('data-state', Math.abs(targetCents) <= 30 ? 'near' : 'wrong');
     }
-    meterNeedle.dataset.inTune = String(Math.abs(targetCents) <= (lessonStep ? 30 : 5));
+    const tunerInTune = !lessonStep && Math.abs(targetCents) <= 5;
+    meterNeedle.dataset.inTune = String(lessonStep ? Math.abs(targetCents) <= 30 : tunerInTune);
+    tuningDisplay.classList.toggle('in-tune', tunerInTune);
+    document.querySelectorAll('.tuning-peg').forEach(peg => peg.classList.toggle('in-tune', tunerInTune && Number(peg.dataset.stringIndex) === selectedStringIndex));
     if (tuningCheckActive) {
-        const note = midiToNote(getStringMidi(selectedSongData, selectedStringIndex));
+        const note = midiToTunerNote(getStringMidi(selectedSongData, selectedStringIndex));
         if (Math.abs(targetCents) <= 5) {
             tuningCheckFrames += 1;
             if (tuningCheckFrames >= 6) advanceTuningCheck();
@@ -2327,18 +2213,8 @@ async function startMicrophone() {
     guideMicToggle.disabled = true;
     micStatus.textContent = 'Запрашиваю доступ к микрофону…';
     try {
-        microphoneStream = await navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-        });
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) throw new Error('В этом браузере нет поддержки аудиоанализа.');
-        audioContext = new AudioContextClass();
-        await audioContext.resume();
-        analyser = audioContext.createAnalyser();
-        analyser.fftSize = 4096;
-        analyser.smoothingTimeConstant = 0;
-        sampleBuffer = new Float32Array(analyser.fftSize);
-        audioContext.createMediaStreamSource(microphoneStream).connect(analyser);
+        const input = await microphoneEngine.start();
+        microphoneStream = input.stream; audioContext = input.context; analyser = input.analyser; sampleBuffer = input.samples;
         analysisTimer = window.setInterval(analyzeMicrophone, 90);
         micToggle.textContent = tuningCheckActive ? 'Остановить настройку' : 'Выключить микрофон';
         lessonMicToggle.textContent = 'Выключить микрофон';
@@ -2368,6 +2244,7 @@ async function startMicrophone() {
         guideMicToggle.disabled = false;
     }
 }
+window.GuitarRU = { startMicrophone, stopMicrophone, showScreen };
 
 function stopMicrophone() {
     if (tuningCheckActive) stopTuningCheck(false);
@@ -2376,14 +2253,8 @@ function stopMicrophone() {
         window.clearInterval(analysisTimer);
         analysisTimer = null;
     }
-    microphoneStream?.getTracks().forEach(track => track.stop());
-    microphoneStream = null;
-    analyser = null;
-    sampleBuffer = null;
-    if (audioContext) {
-        audioContext.close().catch(() => {});
-        audioContext = null;
-    }
+    microphoneEngine.stop().catch(() => {});
+    microphoneStream = null; analyser = null; sampleBuffer = null; audioContext = null;
     micToggle.textContent = 'Включить микрофон';
     lessonMicToggle.textContent = 'Включить микрофон';
     guideMicToggle.textContent = 'Включить прослушивание гитары';
@@ -2399,6 +2270,7 @@ micToggle.addEventListener('click', () => {
     else if (selectedSongData) startTuningCheck();
     else startMicrophone();
 });
+tunerRestartButton.addEventListener('click', () => startTuningCheck(true));
 lessonMicToggle.addEventListener('click', () => {
     if (microphoneStream) stopMicrophone();
     else startMicrophone();
