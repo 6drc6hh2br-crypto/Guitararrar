@@ -1602,3 +1602,5 @@ body:has(#songPracticeScreen:not([hidden])) .bottom-nav { display:none!important
 .transition-strum-tap:active { transform:scale(.94); }
 
 .transition-strum-tap { min-width:78px; }
+
+.chord-setup-detail { display:block; max-height:30px; overflow:hidden; color:#aeb8b6; font-size:8px; line-height:1.35; }

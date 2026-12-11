@@ -112,6 +112,17 @@
     function chordsForSong() {
         return song?.guide?.sections?.[currentSectionIndex]?.chords || song?.guide?.lessonChords || song?.guide?.chords || ['Em', 'C', 'G', 'D'];
     }
+    function chordInstruction(chord) {
+        const shape = window.GuitarChords?.requireShape(chord);
+        if (!shape) return 'Аппликатура пока не добавлена';
+        const strings = ['6-я', '5-я', '4-я', '3-я', '2-я', '1-я'];
+        return shape.frets.map((fret, index) => {
+            if (fret === null) return `${strings[index]} не играть`;
+            if (fret === 0) return `${strings[index]} открытая`;
+            const finger = shape.fingers?.[index] ? `, палец ${shape.fingers[index]}` : '';
+            return `${strings[index]} лад ${fret}${finger}`;
+        }).join(' · ');
+    }
     function fillCourse() {
         if (!song) return;
         $('#courseTitle').textContent = song.title;
@@ -149,9 +160,10 @@
                 const copy = document.createElement('div'); copy.className = 'chord-setup-copy';
                 const name = document.createElement('strong'); name.textContent = chord;
                 const hint = document.createElement('span'); hint.textContent = 'Как ставить';
+                const detail = document.createElement('small'); detail.className = 'chord-setup-detail'; detail.textContent = chordInstruction(chord);
                 const action = document.createElement('button'); action.type = 'button'; action.textContent = 'Тренировать';
                 action.addEventListener('click', () => launchCourseExercise('chords', sectionIndex, chord));
-                copy.append(name, hint, action); card.append(diagram, copy); return card;
+                copy.append(name, hint, detail, action); card.append(diagram, copy); return card;
             }));
             const exercises = document.createElement('div'); exercises.className = 'exercise-list';
             exercises.append(makeVideoCard(exerciseNumber++, section));
