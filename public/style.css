@@ -1600,3 +1600,5 @@ body:has(#songPracticeScreen:not([hidden])) .bottom-nav { display:none!important
 
 .transition-strum-tap { min-height:40px; padding:0 15px; border:0; border-radius:13px; color:#062018; background:#53e6a3; font-size:11px; font-weight:800; box-shadow:0 0 16px rgba(83,230,163,.25); }
 .transition-strum-tap:active { transform:scale(.94); }
+
+.transition-strum-tap { min-width:78px; }

@@ -39,6 +39,7 @@
     let rhythmTapHits = 0;
     let rhythmTapMisses = 0;
     let rhythmTapTotal = 0;
+    let lastRhythmTapBeat = -1;
     const audioDebugEnabled = new URLSearchParams(location.search).get('debug') === '1';
     $('#audioDebug').hidden = !audioDebugEnabled;
 
@@ -203,7 +204,7 @@
         sequence = [...chordsForSong()];
         if (singleChord) sequence = [singleChord];
         chordIndex = 0; streak = 0; transitionComplete = false; chordMatchFrames = 0; chordDrillStarted = false; stringPitchLatched = false;
-        quietAudioSince = 0; chordMismatchSince = 0; lastSoundHintAt = 0; wrongPitchLatched = false; rhythmTapHits = 0; rhythmTapMisses = 0; rhythmTapTotal = 0;
+        quietAudioSince = 0; chordMismatchSince = 0; lastSoundHintAt = 0; wrongPitchLatched = false; rhythmTapHits = 0; rhythmTapMisses = 0; rhythmTapTotal = 0; lastRhythmTapBeat = -1;
         mode = action === 'rhythm' ? 'tempo' : 'free';
         $('#chordRail').replaceChildren();
         delete $('#chordRail').dataset.sequence;
@@ -365,6 +366,9 @@
         if (pattern) {
             const beat = progressBeats % 4;
             pattern.querySelectorAll('[data-beat]').forEach(item => item.classList.toggle('active', Math.abs(Number(item.dataset.beat) - beat) < 0.18));
+            const upcoming = [...pattern.querySelectorAll('[data-beat]')].map(item => ({ item, distance: (Number(item.dataset.beat) - beat + 4) % 4 })).sort((a,b) => a.distance - b.distance)[0];
+            const tapButton = $('#transitionStrumTap');
+            if (tapButton && upcoming) tapButton.textContent = upcoming.item.textContent === '↑' ? 'Удар ↑' : 'Удар ↓';
         }
         const progress = Math.min(1, (chordIndex + withinBar) / Math.max(1, sequence.length));
         $('#transitionProgressPercent').textContent = `${Math.floor(progress * 100)}%`;
@@ -398,19 +402,22 @@
         if ($('#transitionScreen').hidden || mode !== 'tempo' || !beatContext) return;
         const pattern = song?.strumPattern || [];
         if (!pattern.length) return;
-        const beat = ((beatContext.currentTime - beatOrigin) / (60 / Number($('#transitionTempo').value))) % 4;
+        const absoluteBeat = (beatContext.currentTime - beatOrigin) / (60 / Number($('#transitionTempo').value));
+        const beat = absoluteBeat % 4;
         const nearest = pattern.reduce((best, stroke) => {
             const distance = Math.abs(stroke.beat - beat);
             return distance < best.distance ? { stroke, distance } : best;
         }, { stroke: null, distance: Infinity });
         const mark = [...document.querySelectorAll('#transitionStrumPattern [data-beat]')].find(item => Number(item.dataset.beat) === nearest.stroke?.beat);
-        if (nearest.distance <= .23) {
+        const targetBeat = Math.floor(absoluteBeat) + nearest.stroke.beat;
+        if (nearest.distance <= .23 && targetBeat !== lastRhythmTapBeat) {
+            lastRhythmTapBeat = targetBeat;
             rhythmTapHits += 1;
             rhythmTapTotal += 1;
             mark?.classList.add('tap-hit');
             $('#transitionStatus').textContent = `✓ Удар ${nearest.stroke.up ? 'вверх' : 'вниз'} попал в ритм · ${rhythmTapHits}/${rhythmTapTotal}`;
             tgHaptic('impact');
-        } else {
+        } else if (nearest.distance > .23) {
             rhythmTapMisses += 1;
             rhythmTapTotal += 1;
             $('#transitionStatus').textContent = `Мимо ритма — ${rhythmTapHits}/${rhythmTapTotal}, держи пульс метронома`;
