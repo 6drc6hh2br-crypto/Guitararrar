@@ -1,4 +1,4 @@
-import { MicrophoneEngine, estimatePitch, correctLessonOctave, buildChromagram } from './audio.js?v=2026-12-11.8';
+import { MicrophoneEngine, estimatePitch, correctLessonOctave, buildChromagram } from './audio.js?v=2026-12-11.9';
 const tg = window.Telegram?.WebApp;
 
 if (tg) {
@@ -98,6 +98,9 @@ const lessonStatus = document.getElementById('lessonStatus');
 const lessonMicToggle = document.getElementById('lessonMicToggle');
 const lessonNextButton = document.getElementById('lessonNextButton');
 const listenTargetButton = document.getElementById('listenTargetButton');
+const listenChordButton = document.getElementById('listenChordButton');
+const playLibraryChordButton = document.getElementById('playLibraryChordButton');
+const chordPreviewStatus = document.getElementById('chordPreviewStatus');
 const playLessonTrackButton = document.getElementById('playLessonTrackButton');
 const livePracticeButton = document.getElementById('livePracticeButton');
 const lessonCardEyebrow = document.getElementById('lessonCardEyebrow');
@@ -182,6 +185,10 @@ let livePracticeBeatCount = 0;
 let liveStepAdvanceTimer = null;
 let targetPlaybackNode = null;
 let targetPlaybackTimer = null;
+let chordPreviewNodes = [];
+let chordPreviewTimer = null;
+let chordPreviewOwner = '';
+let chordPreviewGeneration = 0;
 let microphonePlaybackLockOwner = '';
 let microphonePlaybackLockTimer = null;
 let microphoneIgnoreUntil = 0;
@@ -891,6 +898,7 @@ function renderLessonStep() {
     const step = lessonSteps[lessonStepIndex];
     if (!step) {
         updateLessonFlow('done');
+        listenChordButton.hidden = true;
         lessonNextButton.hidden = false;
         lessonActive = false;
         lessonProgressText.textContent = 'Урок завершён';
@@ -931,6 +939,7 @@ function renderLessonStep() {
         lessonStatus.classList.remove('correct');
         lessonStatus.textContent = `Аккорд ${step.chord}${step.capo ? `; установи каподастр на ${step.capo}-м ладу` : ''}. Схема показывает аппликатуру; сыграй в своём темпе и нажми кнопку.`;
         listenTargetButton.hidden = true;
+        listenChordButton.hidden = false;
         lessonMicToggle.hidden = true;
         lessonModeHint.textContent = 'Этот режим ведёт по аккордам. Проверка полного аккорда микрофоном пока не включена; для проверки отдельной ноты выбери «По нотам». Звучит учебный гитарный семпл, не оригинальная фонограмма.';
         return;
@@ -940,6 +949,7 @@ function renderLessonStep() {
     lessonNextButton.hidden = livePracticeActive;
     updateLessonFlow(microphoneStream ? 'play' : 'listen');
     listenTargetButton.hidden = false;
+    listenChordButton.hidden = false;
     lessonMicToggle.hidden = false;
     lessonModeHint.textContent = 'Включи микрофон и сыграй подсвеченную струну. После проверки отметка станет зелёной; переходи к следующей струне, когда будешь готов.';
     const fretLabel = step.fret === 0
@@ -1195,12 +1205,103 @@ async function scheduleLessonTone(midi, startTime, duration = 0.3, stringIndex =
     return oscillator;
 }
 
+function stopChordPreview() {
+    chordPreviewGeneration += 1;
+    if (chordPreviewTimer !== null) {
+        window.clearTimeout(chordPreviewTimer);
+        chordPreviewTimer = null;
+    }
+    chordPreviewNodes.forEach(node => { try { node.stop(); } catch { /* The chord sample has already ended. */ } });
+    chordPreviewNodes = [];
+    if (chordPreviewOwner) unlockMicrophoneAfterPlayback(chordPreviewOwner, 250);
+    chordPreviewOwner = '';
+    listenChordButton.textContent = '▶ Послушать аккорд';
+    playLibraryChordButton.textContent = '▶ Послушать выбранный аккорд';
+}
+
+function setChordPreviewStatus(message) {
+    chordPreviewStatus.textContent = message;
+    if (lessonActive) lessonStatus.textContent = message;
+}
+
+async function playChordPreview(chord, { capo = 0, pitchRatio = 1 } = {}) {
+    if (!chord) return;
+    if (performanceRecorder?.state === 'recording') {
+        setChordPreviewStatus('Сначала останови запись, затем послушай аккорд.');
+        return;
+    }
+    stopChordPreview();
+    const request = chordPreviewGeneration;
+    if (livePracticeActive) stopLivePractice();
+    stopTargetNote();
+    stopLessonTrack();
+    performanceAudio.pause();
+
+    const shape = window.GuitarChords?.get(chord);
+    if (!shape) {
+        setChordPreviewStatus(`Не удалось найти аппликатуру аккорда ${chord}.`);
+        return;
+    }
+    const playable = shape.frets.map((fret, index) => fret === null ? null : {
+        index,
+        openMidi: getStringMidi(selectedSongData, index),
+        midi: getStringMidi(selectedSongData, index) + fret + capo
+    }).filter(Boolean);
+    if (!playable.length) return;
+
+    try {
+        const context = await getReferenceAudioContext();
+        setChordPreviewStatus(`Подготавливаю звучание аккорда ${chord}…`);
+        const buffers = await Promise.all(playable.map(note => loadGuitarSample(note.index, context).catch(() => null)));
+        if (request !== chordPreviewGeneration) return;
+
+        const strumGap = 0.045;
+        const noteDuration = 1.35;
+        const durationMs = (noteDuration + strumGap * (playable.length - 1) + 0.1) * 1000;
+        const owner = `chord-preview-${request}`;
+        chordPreviewOwner = owner;
+        lockMicrophoneForPlayback(owner, durationMs, `Слушай пример аккорда ${chord} — микрофон не засчитывает его как твою игру.`);
+        listenChordButton.textContent = '♫ Играет аккорд';
+        playLibraryChordButton.textContent = '♫ Играет аккорд';
+        setChordPreviewStatus(`Слушай, как звучит аккорд ${chord}.`);
+
+        const startTime = context.currentTime + 0.08;
+        const nodes = await Promise.all(playable.map((note, index) => scheduleLessonTone(
+            note.midi,
+            startTime + index * strumGap,
+            noteDuration,
+            buffers[index] ? note.index : null,
+            pitchRatio,
+            buffers[index] ? 0.18 : 0.6,
+            note.openMidi
+        )));
+        if (request !== chordPreviewGeneration) {
+            nodes.forEach(node => { try { node.stop(); } catch { /* Cancelled before the preview began. */ } });
+            return;
+        }
+        chordPreviewNodes = nodes.filter(Boolean);
+        chordPreviewTimer = window.setTimeout(() => {
+            chordPreviewTimer = null;
+            chordPreviewNodes = [];
+            chordPreviewOwner = '';
+            listenChordButton.textContent = '▶ Послушать аккорд';
+            playLibraryChordButton.textContent = '▶ Послушать выбранный аккорд';
+            setChordPreviewStatus(`Аккорд ${chord} прозвучал. Можно послушать ещё раз.`);
+        }, durationMs);
+    } catch (error) {
+        if (request !== chordPreviewGeneration) return;
+        stopChordPreview();
+        setChordPreviewStatus(`Не удалось воспроизвести аккорд: ${error.message || 'ошибка звука'}.`);
+    }
+}
+
 async function playTargetNote() {
     if (performanceRecorder?.state === 'recording') {
         lessonStatus.textContent = 'Сначала останови запись, потом включай пример.';
         return;
     }
     if (livePracticeActive) stopLivePractice();
+    stopChordPreview();
     stopTargetNote();
     stopLessonTrack();
     performanceAudio.pause();
@@ -1379,6 +1480,7 @@ function startLivePractice() {
         lessonStatus.textContent = 'Этот фрагмент уже пройден. Нажми «Начать сначала», чтобы сыграть его ещё раз.';
         return;
     }
+    stopChordPreview();
     stopLessonTrack();
     stopTargetNote();
     performanceAudio.pause();
@@ -1404,6 +1506,7 @@ async function playLessonTrack() {
         stopLessonTrack();
         return;
     }
+    stopChordPreview();
     const section = selectedSongData?.guide?.sections?.[Number(lessonSectionSelect.value)];
     const chords = section?.chords || lessonSteps.map(step => step.chord).filter(Boolean);
     if (!chords.length) return;
@@ -2036,18 +2139,27 @@ tempoDown.addEventListener('click', () => setTempo(tempo - 5));
 tempoUp.addEventListener('click', () => setTempo(tempo + 5));
 metronomeToggle.addEventListener('click', startMetronome);
 const chordLibraryButtons = document.getElementById('chordLibraryButtons');
+let selectedLibraryChord = 'Am';
 ['Am', 'C', 'D', 'Dm', 'E', 'Em', 'F', 'G', 'A', 'Bm', 'F#m', 'C#m'].forEach((chord, index) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `chord-library-button${index === 0 ? ' active' : ''}`;
     button.textContent = chord;
     button.addEventListener('click', () => {
+        selectedLibraryChord = chord;
         chordLibraryButtons.querySelectorAll('button').forEach(item => item.classList.toggle('active', item === button));
         drawChord(chord, document.getElementById('chordLibraryDiagram'));
     });
     chordLibraryButtons.append(button);
 });
 drawChord('Am', document.getElementById('chordLibraryDiagram'));
+listenChordButton.addEventListener('click', () => {
+    const step = lessonSteps[lessonStepIndex];
+    if (step?.chord) playChordPreview(step.chord, { capo: step.capo || 0, pitchRatio: step.pitchRatio || 1 });
+});
+playLibraryChordButton.addEventListener('click', () => playChordPreview(selectedLibraryChord, {
+    pitchRatio: (selectedSongData?.referenceAHz || 440) / 440
+}));
 document.addEventListener('visibilitychange', () => {
     if (document.hidden && metronomeTimer) startMetronome();
 });

@@ -1569,3 +1569,7 @@ body:has(#songPracticeScreen:not([hidden])) .bottom-nav { display:none!important
 
 .transition-screen.exercise-passed .transition-chord-card { border-color:rgba(19,201,157,.72); box-shadow:0 0 34px rgba(19,201,157,.16); }
 .transition-screen.exercise-retry .transition-chord-card { border-color:rgba(255,184,92,.42); box-shadow:0 0 24px rgba(255,184,92,.08); }
+
+#listenChordButton,#playLibraryChordButton { border-color:rgba(19,201,157,.28); color:#dcfff4; background:rgba(19,201,157,.09); }
+.chord-library #playLibraryChordButton { width:100%; margin-top:10px; }
+.chord-preview-status { min-height:1em; margin:8px 2px 0; color:#98a29f; font-size:11px; line-height:1.4; }
