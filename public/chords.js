@@ -1,7 +1,10 @@
 /* Canonical chord shapes, ordered from low E (6th string) to high E (1st). */
 (() => {
     const definitions = {
+        A:    { name: 'A', frets: [null, 0, 2, 2, 2, 0], fingers: [0, 0, 1, 2, 3, 0] },
         A7:   { name: 'A7', frets: [null, 0, 2, 0, 2, 0], fingers: [0, 0, 2, 0, 3, 0] },
+        Am:   { name: 'Am', frets: [null, 0, 2, 2, 1, 0], fingers: [0, 0, 2, 3, 1, 0] },
+        B:    { name: 'B', frets: [null, 2, 4, 4, 4, 2], fingers: [0, 1, 3, 4, 2, 1], barre: { fret: 2, from: 1, to: 5, finger: 1 } },
         Bb:   { name: 'Bb', frets: [null, 1, 3, 3, 3, 1], fingers: [0, 1, 3, 4, 2, 1], barre: { fret: 1, from: 1, to: 5, finger: 1 } },
         Bm:   { name: 'Bm', frets: [null, 2, 4, 4, 3, 2], fingers: [0, 1, 3, 4, 2, 1], barre: { fret: 2, from: 1, to: 5, finger: 1 } },
         C:    { name: 'C', frets: [null, 3, 2, 0, 1, 0], fingers: [0, 3, 2, 0, 1, 0] },
@@ -17,9 +20,8 @@
         'F#m':{ name: 'F#m', frets: [2, 4, 4, 2, 2, 2], fingers: [1, 3, 4, 1, 1, 1], barre: { fret: 2, from: 0, to: 5, finger: 1 } },
         G:    { name: 'G', frets: [3, 2, 0, 0, 0, 3], fingers: [3, 2, 0, 0, 0, 4] },
         Gm:   { name: 'Gm', frets: [3, 5, 5, 3, 3, 3], fingers: [1, 3, 4, 1, 1, 1], barre: { fret: 3, from: 0, to: 5, finger: 1 } },
-        // TODO(question for user): D6/9 has no fingering in supplied song data.
-        // Add the exact six-string fret and finger arrays once its intended voicing is confirmed.
-        'D6/9': null
+        // D6/9: x-5-4-2-0-0 (D, F#, A, B, E); includes the 9th (E).
+        'D6/9': { name: 'D6/9', frets: [null, 5, 4, 2, 0, 0], fingers: [0, 3, 2, 1, 0, 0] }
     };
 
     function get(name) { return definitions[name] || null; }
